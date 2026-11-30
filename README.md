@@ -42,7 +42,7 @@ ResQHub/
 ### B. Test locally
 
 1. Open Docker Desktop.
-2. Deploy locally (in the terminal):
+2. In the terminal:
 
    ```bash
    docker compose up -d --build
@@ -51,6 +51,7 @@ ResQHub/
 3. Open the web app: <http://localhost:8080/ismgroup35/resqhub/hello>
 
    You should see 4 lines: Java, Server, MySQL 5.6.21-log and the MySQL driver. Don't continue until this works.
+   You can stop here. Open a PR and i will sync with the server.
 
 ### C. Make the upload folder
 
