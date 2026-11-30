@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Upload as ismgroup35/WEB-INF/web.xml; it applies to the whole group site.
+  Tomcat reads only a file named exactly web.xml, so the server's web_.xml is ignored: leave it alone.
+  Tomcat 6 supports Servlet 2.5: servlets are declared here, not with @WebServlet.
+-->
+<web-app xmlns="http://java.sun.com/xml/ns/javaee"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://java.sun.com/xml/ns/javaee http://java.sun.com/xml/ns/javaee/web-app_2_5.xsd"
+         version="2.5">
+
+    <display-name>ResQHub</display-name>
+
+    <servlet>
+        <servlet-name>hello</servlet-name>
+        <servlet-class>resqhub.controllers.HelloServlet</servlet-class>
+    </servlet>
+
+    <!-- URLs start with /resqhub/ because the app lives in the resqhub/ folder of the group's site -->
+    <servlet-mapping>
+        <servlet-name>hello</servlet-name>
+        <url-pattern>/resqhub/hello</url-pattern>
+    </servlet-mapping>
+</web-app>
