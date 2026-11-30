@@ -1,0 +1,7 @@
+target/
+src/main/resources/db.properties
+
+# Editor project files
+.classpath
+.project
+.settings/
