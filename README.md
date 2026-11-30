@@ -27,7 +27,7 @@ ResQHub/
 ```
 
 - **`src/main/java/`** — every `.java` file (servlets, models, DAOs, utilities), organised in the packages `resqhub/controllers/`, `resqhub/dao/` and `resqhub/models/`.
-- **`src/main/webapp/resqhub/`** — every page and static asset: `.jsp` files plus the `css/`, `js/`, `images/` and `icons/` folders.
+- **`src/main/webapp/resqhub/`** — ever:wy page and static asset: `.jsp` files plus the `css/`, `js/`, `images/` and `icons/` folders.
 
 ## Prerequisites
 - Download the `docker desktop app`
@@ -38,6 +38,10 @@ ResQHub/
 ### A. Implement your changes
 
 - Write slop code :)
+- If you have a container running:
+```
+docker compose down
+```
 
 ### B. Test locally
 
