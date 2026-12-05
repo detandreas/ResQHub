@@ -8,28 +8,28 @@ public class Disaster {
     private String title;
     private LocalDateTime reportedDate;
     private DisasterType type;
-    private double longitude;
     private double latitude;
+    private double longitude;
     private String city;
     private String country;
     private String description;
 
     /** Creates a new Disaster that is not yet stored in the DB, reported now. */
-    public Disaster(String title, DisasterType type, double longitude, double latitude,
+    public Disaster(String title, DisasterType type, double latitude, double longitude,
                     String city, String country, String description) {
-        this(null, title, LocalDateTime.now(), type, longitude, latitude, city, country, description);
+        this(null, title, LocalDateTime.now(), type, latitude, longitude, city, country, description);
     }
 
     /** Creates a Disaster loaded from the DB. */
     public Disaster(Integer id, String title, LocalDateTime reportedDate,
-                    DisasterType type, double longitude, double latitude,
+                    DisasterType type, double latitude, double longitude,
                     String city, String country, String description) {
         this.id = id;
         this.title = title;
         this.reportedDate = reportedDate;
         this.type = type;
-        this.longitude = longitude;
         this.latitude = latitude;
+        this.longitude = longitude;
         this.city = city;
         this.country = country;
         this.description = description;
