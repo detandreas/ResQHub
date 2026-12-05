@@ -1,6 +1,5 @@
 package resqhub.models;
 
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -8,69 +7,64 @@ public class Need {
 
     private Integer id; // null = not saved in the DB yet
     private String title;
+    private String unit;
     private Category category;
     private double requiredQuantity;
-    private double receivedQuantity;
-    private String unit;
     private String deliveryLocation;
-    private List<LocalDateTime> availableSlots;
-    private String notes;
+    private List<TimeSlot> availableSlots;
+    private String description;
+    // Foreign Keys
+    private Integer orgId;
+    private Integer disasterId;
 
     /** Creates a new Need that is not yet stored in the DB. */
-    public Need(String title, Category category, double requiredQuantity, String unit,
-                String deliveryLocation, List<LocalDateTime> availableSlots, String notes) {
-        this(null, title, category, requiredQuantity, 0, unit, deliveryLocation, availableSlots, notes);
+    public Need(String title, String unit, Category category, double requiredQuantity,
+                String deliveryLocation, List<TimeSlot> availableSlots, String description,
+                Integer orgId, Integer disasterId) {
+        this(null, title, unit, category, requiredQuantity, deliveryLocation, availableSlots,
+            description, orgId, disasterId);
     }
 
     /** Creates a Need loaded from the DB. */
-    public Need(Integer id, String title, Category category, double requiredQuantity,
-                double receivedQuantity, String unit, String deliveryLocation,
-                List<LocalDateTime> availableSlots, String notes) {
+    public Need(Integer id, String title, String unit, Category category, double requiredQuantity,
+                String deliveryLocation, List<TimeSlot> availableSlots, String description,
+                Integer orgId, Integer disasterId) {
         this.id = id;
         this.title = title;
+        this.unit = unit;
         this.category = category;
         this.requiredQuantity = requiredQuantity;
-        this.receivedQuantity = receivedQuantity;
-        this.unit = unit;
         this.deliveryLocation = deliveryLocation;
         setAvailableSlots(availableSlots);
-        this.notes = notes;
-    }
-
-    public void addReceived(double quantity) {
-        this.receivedQuantity += quantity;
-    }
-
-    public double getRemainingQuantity() {
-        return Math.max(0, requiredQuantity - receivedQuantity);
-    }
-
-    public boolean isFulfilled() {
-        return receivedQuantity >= requiredQuantity;
+        this.description = description;
+        this.orgId = orgId;
+        this.disasterId = disasterId;
     }
 
     // --- getters ---
     public Integer getId() { return id; }
     public String getTitle() { return title; }
+    public String getUnit() { return unit; }
     public Category getCategory() { return category; }
     public double getRequiredQuantity() { return requiredQuantity; }
-    public double getReceivedQuantity() { return receivedQuantity; }
-    public String getUnit() { return unit; }
     public String getDeliveryLocation() { return deliveryLocation; }
-    public List<LocalDateTime> getAvailableSlots() { return availableSlots; }
-    public String getNotes() { return notes; }
+    public List<TimeSlot> getAvailableSlots() { return availableSlots; }
+    public String getDescription() { return description; }
+    public Integer getOrgId() { return orgId; }
+    public Integer getDisasterId() { return disasterId; }
 
     // --- setters ---
     public void setId(Integer id) { this.id = id; }
     public void setTitle(String title) { this.title = title; }
+    public void setUnit(String unit) { this.unit = unit; }
     public void setCategory(Category category) { this.category = category; }
     public void setRequiredQuantity(double requiredQuantity) { this.requiredQuantity = requiredQuantity; }
-    public void setReceivedQuantity(double receivedQuantity) { this.receivedQuantity = receivedQuantity; }
-    public void setUnit(String unit) { this.unit = unit; }
     public void setDeliveryLocation(String deliveryLocation) { this.deliveryLocation = deliveryLocation; }
-    public void setNotes(String notes) { this.notes = notes; }
+    public void setDescription(String description) { this.description = description; }
+    public void setOrgId(Integer orgId) { this.orgId = orgId; }
+    public void setDisasterId(Integer disasterId) { this.disasterId = disasterId; }
 
-    public void setAvailableSlots(List<LocalDateTime> availableSlots) {
-        this.availableSlots = availableSlots == null ? new ArrayList<LocalDateTime>() : availableSlots;
+    public void setAvailableSlots(List<TimeSlot> availableSlots) {
+        this.availableSlots = availableSlots == null ? new ArrayList<TimeSlot>() : availableSlots;
     }
 }
