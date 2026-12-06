@@ -28,5 +28,18 @@
     <build>
         <!-- Named like the group's folder on the server, so local URLs match the server's -->
         <finalName>ismgroup35</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-war-plugin</artifactId>
+                <version>3.4.0</version>
+                <configuration>
+                    <webResources>
+                        <resource><directory>images</directory><targetPath>resqhub/images</targetPath></resource>
+                        <resource><directory>icons</directory><targetPath>resqhub/icons</targetPath></resource>
+                    </webResources>
+                </configuration>
+            </plugin>
+        </plugins>
     </build>
 </project>
