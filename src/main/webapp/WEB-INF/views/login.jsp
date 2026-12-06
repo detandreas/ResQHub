@@ -47,15 +47,15 @@
 
                 <form class="form" id="login-form" method="post" action="<%=base%>/login">
                     <div class="field">
-                        <label class="field__label" for="username">Email or username</label>
-                        <input class="input" id="username" name="username" type="text" required maxlength="120" autocomplete="username" autocapitalize="none"
+                        <label class="field__label" for="email">Email</label>
+                        <input class="input" id="email" name="email" type="email" required maxlength="120" autocomplete="username" autocapitalize="none"
                             spellcheck="false">
                     </div>
                     <div class="field">
                         <label class="field__label" for="password">Password</label>
                         <input class="input" id="password" name="password" type="password" required maxlength="64" autocomplete="current-password">
                     </div>
-                    <div class="form-message" id="form-message" aria-live="polite"><% if(request.getAttribute("error")!=null){ %><p class="notice notice--error">Invalid email, username or password.</p><% } %></div>
+                    <div class="form-message" id="form-message" aria-live="polite"><% if(request.getAttribute("error")!=null){ %><p class="notice notice--error">Invalid email or password.</p><% } %></div>
                     <div class="actions">
                         <button class="btn btn--loud btn--lg login__submit" type="submit">Sign in <span class="arrow"
                                 aria-hidden="true">→</span></button>
