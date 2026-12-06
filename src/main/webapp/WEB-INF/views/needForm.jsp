@@ -54,7 +54,7 @@
         </section>
 
         <section class="panel panel--form" id="need-panel" aria-labelledby="form-title">
-            <form class="form" id="need-form" method="post" action="<%=base%>/publish">
+            <form <%=request.getAttribute("publishedNeed")!=null?"hidden":""%> class="form" id="need-form" method="post" action="<%=base%>/publish">
                 <div class="formgrid">
                     <div class="field">
                         <label class="field__label" for="eventId">Disaster event</label>
@@ -101,11 +101,11 @@
                 </div>
             </form>
 
-            <div class="form-done" id="need-saved" hidden>
+            <div class="form-done" id="need-saved" <%=request.getAttribute("publishedNeed")==null?"hidden":""%>>
                 <div class="form-done__box" id="need-saved-box" role="status" tabindex="-1" aria-labelledby="need-saved-title">
                     <h2 class="form-done__title" id="need-saved-title">Need published</h2>
-                    <p class="form-done__text" id="need-saved-text"></p>
-                    <div class="form-done__actions" id="need-saved-actions"></div>
+                    <p class="form-done__text" id="need-saved-text"><%=esc(request.getAttribute("publishedNeed"))%></p>
+                    <div class="form-done__actions" id="need-saved-actions"><a class="btn btn--loud btn--lg" href="<%=base%>/publish">Publish another</a><a class="btn btn--ghost btn--lg" href="<%=base%>/home">View on Home</a></div>
                 </div>
             </div>
         </section>
