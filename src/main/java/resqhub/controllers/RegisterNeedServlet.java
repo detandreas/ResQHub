@@ -16,6 +16,9 @@ public class RegisterNeedServlet extends HttpServlet {
     }
     protected void doGet(HttpServletRequest req,HttpServletResponse res) throws ServletException,IOException {
         User u=representative(req); if(u==null){res.sendError(403);return;}
+        Object published=req.getSession().getAttribute("publishedNeed");
+        req.getSession().removeAttribute("publishedNeed");
+        req.setAttribute("publishedNeed",published);
         show(req,res,u);
     }
     private void show(HttpServletRequest req,HttpServletResponse res,User u) throws ServletException,IOException {
@@ -47,8 +50,14 @@ public class RegisterNeedServlet extends HttpServlet {
                 slots.add(new TimeSlot(dt,null));
             }
             if(slots.isEmpty())throw new IllegalArgumentException();
+            String eventTitle;
+            try(Connection c=DB.getConnection(); PreparedStatement s=c.prepareStatement("SELECT title FROM disaster WHERE id=?")){
+                s.setInt(1,event);
+                try(ResultSet r=s.executeQuery()){if(!r.next())throw new IllegalArgumentException();eventTitle=r.getString(1);}
+            }
             new NeedDAO().insert(new Need(title,unit,category,quantity,location,slots,req.getParameter("description"),u.getOrganizationId(),event));
-            res.sendRedirect(req.getContextPath()+"/resqhub/dashboard?published=1");
+            req.getSession().setAttribute("publishedNeed","“"+title+"” ("+java.math.BigDecimal.valueOf(quantity).stripTrailingZeros().toPlainString()+" "+unit+") is now live for "+eventTitle+".");
+            res.sendRedirect(req.getContextPath()+"/resqhub/publish");
         }catch(IllegalArgumentException | java.time.DateTimeException e){
             req.setAttribute("error","Please enter valid need details and future delivery times.");show(req,res,u);
         }catch(SQLException e){
