@@ -53,7 +53,7 @@
             <h1 class="intro__title" id="form-title">Publish a relief need</h1>
         </section>
 
-        <section class="panel panel--form" id="need-panel" aria-labelledby="form-title">
+        <section class="<%=request.getAttribute("publishedNeed")==null?"panel panel--form":"publish-confirmation"%>" id="need-panel" aria-labelledby="form-title">
             <form <%=request.getAttribute("publishedNeed")!=null?"hidden":""%> class="form" id="need-form" method="post" action="<%=base%>/publish">
                 <div class="formgrid">
                     <div class="field">
