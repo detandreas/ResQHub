@@ -32,7 +32,7 @@ public class RegisterNeedServlet extends HttpServlet {
         req.setCharacterEncoding("UTF-8");
         User u=representative(req);if(u==null){res.sendError(403);return;}
         try {
-            String title=required(req,"title",80),unit=required(req,"unit",30),location=required(req,"location",250);
+            String title=required(req,"title",80),unit="VOLUNTEERS".equals(req.getParameter("category"))?"people":required(req,"unit",30),location=required(req,"location",250);
             double quantity=Double.parseDouble(req.getParameter("quantity"));
             if(!Double.isFinite(quantity)||quantity<1||quantity>100000||quantity!=Math.floor(quantity))throw new IllegalArgumentException();
             if(req.getParameter("description")!=null && req.getParameter("description").length()>300)throw new IllegalArgumentException();
