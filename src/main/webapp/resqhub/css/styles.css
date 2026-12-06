@@ -1637,3 +1637,11 @@ textarea.input {
     scroll-behavior: auto !important;
   }
 }
+
+/* Server-rendered publication confirmation replaces the form. */
+.publish-confirmation .form-done {
+  position: static;
+  background: transparent;
+  backdrop-filter: none;
+  padding: 32px 0;
+}
