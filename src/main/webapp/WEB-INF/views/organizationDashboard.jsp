@@ -2,7 +2,8 @@
 <%@ page import="java.util.*,resqhub.models.*" %>
 <%! private String esc(Object o){return o==null?"":o.toString().replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\"","&quot;").replace("'","&#39;");} %>
 <% String base=request.getContextPath()+"/resqhub"; User user=(User)session.getAttribute("authenticated_user"); boolean hub=user!=null && "organization representative".equals(user.getRole()); List<Need> needs=(List<Need>)request.getAttribute("needs"); %>
-<% Organization org=(Organization)request.getAttribute("organization"); %>
+<%! private String qty(double v){return java.math.BigDecimal.valueOf(v).stripTrailingZeros().toPlainString();} %>
+<% Organization org=(Organization)request.getAttribute("organization"); Map<Integer,String> events=(Map<Integer,String>)request.getAttribute("events"); Map<Integer,Double> received=(Map<Integer,Double>)request.getAttribute("received"), pending=(Map<Integer,Double>)request.getAttribute("pending"); %>
 <!doctype html>
 <html lang="en">
 
@@ -37,7 +38,7 @@
                 
                 
             </nav>
-            <div class="account"><% if(user==null){ %><a class="btn btn--ghost btn--sm" href="<%=base%>/login">Sign in</a><% }else{ %><span class="account__who"><strong><%=esc(user.getFirstname())%> <%=esc(user.getLastname())%></strong><small><%=esc(user.getRole())%></small></span><form method="post" action="<%=base%>/logout"><button class="btn btn--ghost btn--sm" type="submit">Log out</button></form><% } %></div>
+            <div class="account"><% if(user==null){ %><a class="btn btn--ghost btn--sm" href="<%=base%>/login">Sign in</a><% }else{ %><span class="account__who"><strong><%=esc(org.getName())%></strong><small>Organization Representative</small></span><form method="post" action="<%=base%>/logout"><button class="btn btn--ghost btn--sm" type="submit">Log out</button></form><% } %></div>
         </div>
     </header>
 
@@ -59,11 +60,11 @@
                 <p class="stat__label">Published needs</p>
             </div>
             <div class="stat" id="stat-pending-tile">
-                <p class="stat__value" id="stat-pending">–</p>
+                <p class="stat__value" id="stat-pending"><%=request.getAttribute("pendingCount")%></p>
                 <p class="stat__label">Pending offers</p>
             </div>
             <div class="stat">
-                <p class="stat__value" id="stat-received">–</p>
+                <p class="stat__value" id="stat-received"><%=request.getAttribute("receivedCount")%></p>
                 <p class="stat__label">Confirmed receipts</p>
             </div>
         </div>
@@ -72,7 +73,13 @@
             <div class="section__head">
                 <h2 id="hub-needs-title">Your organization's needs</h2>
             </div>
-            <div class="rows" id="hub-needs"><% if(needs.isEmpty()){ %><div class="empty">No published needs yet.</div><% } for(Need n:needs){ %><article class="row"><div class="row__main"><div class="tags"><span class="tag"><%=esc(n.getCategory())%></span></div><h3 class="row__title"><%=esc(n.getTitle())%></h3><p class="row__sub"><%=esc(n.getDescription())%></p><p class="row__meta"><%=esc(n.getDeliveryLocation())%></p></div><div class="row__side"><strong class="row__qty"><%=n.getRequiredQuantity()%><small><%=esc(n.getUnit())%> requested</small></strong></div></article><% } %></div>
+            <div class="rows" id="hub-needs">
+            <% if(needs.isEmpty()){ %><div class="empty"><p class="empty__title">No requests yet.</p><p>Publish your first need so contributors can pledge.</p><a class="btn btn--loud" href="<%=base%>/publish">Publish a need</a></div><% }
+            for(Need n:needs){ double total=n.getRequiredQuantity(), got=received.getOrDefault(n.getId(),0.0), waiting=pending.getOrDefault(n.getId(),0.0), left=Math.max(0,total-got-waiting); int pct=total>0?(int)Math.min(100,Math.round(100*got/total)):0; String status=got>=total?"completed":left==0?"pledged":"available"; %>
+            <article class="row"><div class="row__main"><div class="tags"><span class="tag"><%=esc(n.getCategory().getDisplayName())%></span><span class="status status--<%=status%>"><%=status.equals("completed")?"Completed":status.equals("pledged")?"Fully pledged":"Available"%></span></div>
+            <h3 class="row__title"><%=esc(n.getTitle())%></h3><p class="row__sub"><%=esc(events.get(n.getId()))%><%=n.getDescription()!=null&&!n.getDescription().isEmpty()?" · "+esc(n.getDescription()):""%></p>
+            <progress class="bar" value="<%=pct%>" max="100" aria-label="<%=pct%>% received"><%=pct%>%</progress><p class="row__meta"><%=qty(got)%> received · <%=qty(waiting)%> pending · <%=qty(total)%> <%=esc(n.getUnit())%> requested</p></div>
+            <div class="row__side"><strong class="row__qty"><%=qty(left)%><small><%=esc(n.getUnit())%></small></strong></div></article><% } %></div>
         </section>
     </main>
 
