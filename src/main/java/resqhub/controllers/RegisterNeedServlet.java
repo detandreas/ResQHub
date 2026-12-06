@@ -24,6 +24,7 @@ public class RegisterNeedServlet extends HttpServlet {
             s.setInt(1,u.getOrganizationId());
             try(ResultSet r=s.executeQuery()){while(r.next())events.put(r.getInt(1),r.getString(2));}
         }catch(SQLException e){throw new ServletException(e);}
+        try { req.setAttribute("organization",new OrganizationDAO().findById(u.getOrganizationId())); } catch(SQLException e){throw new ServletException(e);}
         req.setAttribute("events",events);
         req.getRequestDispatcher("/WEB-INF/views/needForm.jsp").forward(req,res);
     }
@@ -31,9 +32,10 @@ public class RegisterNeedServlet extends HttpServlet {
         req.setCharacterEncoding("UTF-8");
         User u=representative(req);if(u==null){res.sendError(403);return;}
         try {
-            String title=required(req,"title",150),unit=required(req,"unit",100),location=required(req,"location",250);
+            String title=required(req,"title",80),unit=required(req,"unit",30),location=required(req,"location",250);
             double quantity=Double.parseDouble(req.getParameter("quantity"));
-            if(!Double.isFinite(quantity)||quantity<=0||quantity>99999999.99)throw new IllegalArgumentException();
+            if(!Double.isFinite(quantity)||quantity<1||quantity>100000||quantity!=Math.floor(quantity))throw new IllegalArgumentException();
+            if(req.getParameter("description")!=null && req.getParameter("description").length()>300)throw new IllegalArgumentException();
             int event=Integer.parseInt(req.getParameter("disaster"));
             Category category=Category.valueOf(req.getParameter("category"));
             List<TimeSlot> slots=new ArrayList<>();
