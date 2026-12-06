@@ -3,6 +3,8 @@ FROM maven:3.9-eclipse-temurin-8 AS build
 WORKDIR /app
 COPY pom.xml .
 COPY src ./src
+COPY images ./images
+COPY icons ./icons
 RUN --mount=type=cache,target=/root/.m2 mvn -B package
 
 # Stage 2: run it on Java 8 + Tomcat 6.0.41, like the university server
