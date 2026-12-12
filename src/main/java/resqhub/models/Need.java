@@ -64,6 +64,25 @@ public class Need {
     public double getReceivedQuantity() { return receivedQuantity; }
     public double getPendingQuantity() { return pendingQuantity; }
 
+    // --- calculated from the pledges ---
+    /** Quantity that contributors can still pledge. */
+    public double getRemainingQuantity() {
+        return Math.max(0, requiredQuantity - receivedQuantity - pendingQuantity);
+    }
+
+    /** Share of the required quantity that has been delivered, from 0 to 100. */
+    public int getReceivedPercent() {
+        return (int) Math.min(100, Math.round(100 * receivedQuantity / requiredQuantity));
+    }
+
+    /** "completed" when everything is delivered, "pledged" when nothing is left to pledge, else "available". */
+    public String getStatus() {
+        if (receivedQuantity >= requiredQuantity) {
+            return "completed";
+        }
+        return getRemainingQuantity() == 0 ? "pledged" : "available";
+    }
+
     // --- setters ---
     public void setId(Integer id) { this.id = id; }
     public void setTitle(String title) { this.title = title; }
