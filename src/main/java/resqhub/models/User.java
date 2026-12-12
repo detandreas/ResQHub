@@ -35,6 +35,11 @@ public class User {
     public String getRole() { return role; }
     public Integer getOrganizationId() { return organizationId; }
 
+    /** True if the user manages an organization, so they can open its dashboard and publish needs. */
+    public boolean isOrganizationRepresentative() {
+        return "organization representative".equals(role) && organizationId != null;
+    }
+
     public void setId(Integer id) { this.id = id; }
     public void setFirstname(String firstname) { this.firstname = firstname; }
     public void setLastname(String lastname) { this.lastname = lastname; }

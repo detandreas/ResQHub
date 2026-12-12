@@ -1,9 +1,17 @@
 package resqhub.controllers;
-import javax.servlet.http.*;
+
 import java.io.IOException;
+
+import javax.servlet.http.HttpServlet;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+
+/** Signs the user out and returns to the home page. */
 public class LogoutServlet extends HttpServlet {
-    protected void doPost(HttpServletRequest req,HttpServletResponse res)throws IOException{
-        HttpSession s=req.getSession(false);if(s!=null)s.invalidate();
-        res.sendRedirect(req.getContextPath()+"/resqhub/home");
+
+    @Override
+    protected void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        request.getSession().invalidate();
+        response.sendRedirect(request.getContextPath() + "/resqhub/home");
     }
 }

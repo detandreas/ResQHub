@@ -1,22 +1,48 @@
 package resqhub.controllers;
-import resqhub.dao.UserDAO;
-import resqhub.models.User;
-import javax.servlet.*;
-import javax.servlet.http.*;
+
 import java.io.IOException;
 import java.sql.SQLException;
+
+import javax.servlet.ServletException;
+import javax.servlet.http.HttpServlet;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+
+import resqhub.dao.UserDAO;
+import resqhub.models.User;
+
+/** Shows the sign-in form and signs users in. */
 public class LoginServlet extends HttpServlet {
-    protected void doGet(HttpServletRequest req,HttpServletResponse res)throws ServletException,IOException{
-        req.getRequestDispatcher("/WEB-INF/views/login.jsp").forward(req,res);
+
+    @Override
+    protected void doGet(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+        request.getRequestDispatcher("/resqhub/login.jsp").forward(request, response);
     }
-    protected void doPost(HttpServletRequest req,HttpServletResponse res)throws ServletException,IOException{
-        req.setCharacterEncoding("UTF-8");
+
+    @Override
+    protected void doPost(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+        request.setCharacterEncoding("UTF-8");
+
+        User user;
         try {
-            User u=new UserDAO().authenticate(req.getParameter("email"),req.getParameter("password"));
-            if(u==null){req.setAttribute("error","Invalid email or password.");doGet(req,res);return;}
-            HttpSession old=req.getSession(false);if(old!=null)old.invalidate();
-            req.getSession(true).setAttribute("authenticated_user",u);
-            res.sendRedirect(req.getContextPath()+"/resqhub/"+("organization representative".equals(u.getRole())?"dashboard":"home"));
-        }catch(SQLException e){throw new ServletException(e);}
+            user = new UserDAO().authenticate(request.getParameter("email"), request.getParameter("password"));
+        } catch (SQLException e) {
+            throw new ServletException(e);
+        }
+
+        if (user == null) {
+            request.setAttribute("error", "Invalid email or password.");
+            doGet(request, response);
+            return;
+        }
+
+        // Start a new session, so that a session id from before the sign-in can't be reused
+        request.getSession().invalidate();
+        request.getSession().setAttribute("authenticated_user", user);
+
+        String page = user.isOrganizationRepresentative() ? "dashboard" : "home";
+        response.sendRedirect(request.getContextPath() + "/resqhub/" + page);
     }
 }
