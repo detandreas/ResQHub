@@ -1,73 +1,139 @@
 package resqhub.controllers;
-import resqhub.dao.*;
-import resqhub.models.*;
-import javax.servlet.*;
-import javax.servlet.http.*;
-import java.io.IOException;
-import java.sql.*;
-import java.time.LocalDateTime;
-import java.util.*;
 
+import java.io.IOException;
+import java.sql.SQLException;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.List;
+
+import javax.servlet.ServletException;
+import javax.servlet.http.HttpServlet;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+import javax.servlet.http.HttpSession;
+
+import resqhub.dao.DisasterDAO;
+import resqhub.dao.NeedDAO;
+import resqhub.dao.OrganizationDAO;
+import resqhub.models.Category;
+import resqhub.models.Need;
+import resqhub.models.TimeSlot;
+import resqhub.models.User;
+
+/** Shows the "Publish a need" form and saves the need. */
 public class RegisterNeedServlet extends HttpServlet {
-    private User representative(HttpServletRequest req) {
-        HttpSession s=req.getSession(false);
-        User u=s==null?null:(User)s.getAttribute("authenticated_user");
-        return u!=null && "organization representative".equals(u.getRole()) && u.getOrganizationId()!=null?u:null;
+
+    private static final int MAX_QUANTITY = 100000;
+
+    @Override
+    protected void doGet(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+        User user = Auth.requireRepresentative(request, response);
+        if (user == null) {
+            return;
+        }
+
+        // Left here by doPost before its redirect; removed so that it is shown only once
+        HttpSession session = request.getSession();
+        request.setAttribute("publishedNeed", session.getAttribute("publishedNeed"));
+        session.removeAttribute("publishedNeed");
+
+        showForm(request, response, user);
     }
-    protected void doGet(HttpServletRequest req,HttpServletResponse res) throws ServletException,IOException {
-        User u=representative(req); if(u==null){res.sendError(403);return;}
-        Object published=req.getSession().getAttribute("publishedNeed");
-        req.getSession().removeAttribute("publishedNeed");
-        req.setAttribute("publishedNeed",published);
-        show(req,res,u);
-    }
-    private void show(HttpServletRequest req,HttpServletResponse res,User u) throws ServletException,IOException {
-        Map<Integer,String> events=new LinkedHashMap<>();
-        try(Connection c=DB.getConnection();PreparedStatement s=c.prepareStatement("SELECT d.id,d.title FROM disaster d JOIN organization_disaster od ON d.id=od.disaster_id WHERE od.organization_id=? ORDER BY d.title")){
-            s.setInt(1,u.getOrganizationId());
-            try(ResultSet r=s.executeQuery()){while(r.next())events.put(r.getInt(1),r.getString(2));}
-        }catch(SQLException e){throw new ServletException(e);}
-        try { req.setAttribute("organization",new OrganizationDAO().findById(u.getOrganizationId())); } catch(SQLException e){throw new ServletException(e);}
-        req.setAttribute("events",events);
-        req.getRequestDispatcher("/WEB-INF/views/needForm.jsp").forward(req,res);
-    }
-    protected void doPost(HttpServletRequest req,HttpServletResponse res) throws ServletException,IOException {
-        req.setCharacterEncoding("UTF-8");
-        User u=representative(req);if(u==null){res.sendError(403);return;}
+
+    @Override
+    protected void doPost(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+        request.setCharacterEncoding("UTF-8");
+        User user = Auth.requireRepresentative(request, response);
+        if (user == null) {
+            return;
+        }
+
         try {
-            String title=required(req,"title",80),unit="VOLUNTEERS".equals(req.getParameter("category"))?"people":required(req,"unit",30),location=required(req,"location",250);
-            double quantity=Double.parseDouble(req.getParameter("quantity"));
-            if(!Double.isFinite(quantity)||quantity<1||quantity>100000||quantity!=Math.floor(quantity))throw new IllegalArgumentException();
-            if(req.getParameter("description")!=null && req.getParameter("description").length()>300)throw new IllegalArgumentException();
-            int event=Integer.parseInt(req.getParameter("disaster"));
-            Category category=Category.valueOf(req.getParameter("category"));
-            List<TimeSlot> slots=new ArrayList<>();
-            Set<LocalDateTime> seen=new HashSet<>();
-            String[] values=req.getParameterValues("slot");
-            if(values!=null)for(String v:values)if(!v.trim().isEmpty()){
-                LocalDateTime dt=LocalDateTime.parse(v);
-                if(!dt.isAfter(LocalDateTime.now())||!seen.add(dt))throw new IllegalArgumentException();
-                slots.add(new TimeSlot(dt,null));
-            }
-            if(slots.isEmpty())throw new IllegalArgumentException();
-            String eventTitle;
-            try(Connection c=DB.getConnection(); PreparedStatement s=c.prepareStatement("SELECT title FROM disaster WHERE id=?")){
-                s.setInt(1,event);
-                try(ResultSet r=s.executeQuery()){if(!r.next())throw new IllegalArgumentException();eventTitle=r.getString(1);}
-            }
-            new NeedDAO().insert(new Need(title,unit,category,quantity,location,slots,req.getParameter("description"),u.getOrganizationId(),event));
-            req.getSession().setAttribute("publishedNeed","“"+title+"” ("+java.math.BigDecimal.valueOf(quantity).stripTrailingZeros().toPlainString()+" "+unit+") is now live for "+eventTitle+".");
-            res.sendRedirect(req.getContextPath()+"/resqhub/publish");
-        }catch(IllegalArgumentException | java.time.DateTimeException e){
-            req.setAttribute("error","Please enter valid need details and future delivery times.");show(req,res,u);
-        }catch(SQLException e){
-            getServletContext().log("Publish need failed",e);
-            req.setAttribute("error","The need could not be saved.");show(req,res,u);
+            Need need = readNeed(request, user.getOrganizationId());
+            new NeedDAO().insert(need);
+
+            // Redirect after saving, so that refreshing the page can't publish the need again
+            request.getSession().setAttribute("publishedNeed", "“" + need.getTitle() + "” ("
+                + Html.number(need.getRequiredQuantity()) + " " + need.getUnit() + ") is now live.");
+            response.sendRedirect(request.getContextPath() + "/resqhub/publish");
+
+        } catch (IllegalArgumentException | DateTimeParseException e) {
+            request.setAttribute("error", "Complete all required fields and choose delivery times in the future.");
+            showForm(request, response, user);
+
+        } catch (SQLException e) {
+            getServletContext().log("Publishing a need failed", e);
+            request.setAttribute("error", "The need could not be saved.");
+            showForm(request, response, user);
         }
     }
-    private String required(HttpServletRequest r,String key,int max){
-        String v=r.getParameter(key);
-        if(v==null||v.trim().isEmpty()||v.trim().length()>max)throw new IllegalArgumentException();
-        return v.trim();
+
+    private void showForm(HttpServletRequest request, HttpServletResponse response, User user)
+            throws ServletException, IOException {
+        int organizationId = user.getOrganizationId();
+        try {
+            request.setAttribute("organization", new OrganizationDAO().findById(organizationId));
+            request.setAttribute("disasters", new DisasterDAO().findByOrganization(organizationId));
+        } catch (SQLException e) {
+            throw new ServletException(e);
+        }
+        request.getRequestDispatcher("/resqhub/need-form.jsp").forward(request, response);
+    }
+
+    /** Creates a Need from the form fields. Throws an exception if a field is missing or invalid. */
+    private Need readNeed(HttpServletRequest request, int organizationId) {
+        int disasterId = Integer.parseInt(required(request, "eventId", 10));
+        Category category = Category.valueOf(required(request, "category", 20).toUpperCase());
+        String title = required(request, "title", 80);
+        int quantity = Integer.parseInt(required(request, "quantity", 10));
+        String unit = required(request, "unit", 30);
+        String deliveryAddress = required(request, "deliveryAddress", 250);
+        List<TimeSlot> slots = readSlots(request.getParameter("slots"));
+        String notes = text(request, "notes", 300);
+
+        if (quantity < 1 || quantity > MAX_QUANTITY) {
+            throw new IllegalArgumentException("Invalid quantity");
+        }
+        return new Need(title, unit, category, quantity, deliveryAddress, slots, notes, organizationId, disasterId);
+    }
+
+    /** Reads the times chosen in the calendar, e.g. "2026-12-20T10:00,2026-12-21T14:00". */
+    private List<TimeSlot> readSlots(String value) {
+        if (value == null) {
+            throw new IllegalArgumentException("Missing delivery times");
+        }
+        List<TimeSlot> slots = new ArrayList<>();
+        for (String time : value.split(",", -1)) { // -1 keeps empty parts, so they are rejected below
+            LocalDateTime dateTime = LocalDateTime.parse(time);
+            if (dateTime.isBefore(LocalDateTime.now())) {
+                throw new IllegalArgumentException("Delivery time in the past");
+            }
+            slots.add(new TimeSlot(dateTime, null));
+        }
+        return slots;
+    }
+
+    private String required(HttpServletRequest request, String name, int maxLength) {
+        String value = text(request, name, maxLength);
+        if (value.isEmpty()) {
+            throw new IllegalArgumentException("Missing " + name);
+        }
+        return value;
+    }
+
+    private String text(HttpServletRequest request, String name, int maxLength) {
+        String value = request.getParameter(name);
+        if (value == null) {
+            return "";
+        }
+        // Browsers send a new line as two characters but count it as one for maxlength
+        value = value.replace("\r\n", "\n").trim();
+        if (value.length() > maxLength) {
+            throw new IllegalArgumentException("Too long: " + name);
+        }
+        return value;
     }
 }
