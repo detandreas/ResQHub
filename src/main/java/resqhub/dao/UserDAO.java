@@ -1,16 +1,54 @@
 package resqhub.dao;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+
 import resqhub.models.User;
-import java.sql.*;
+
 public class UserDAO {
-    public User authenticate(String email,String password)throws SQLException{
-        if(email==null||password==null||email.trim().isEmpty()||password.isEmpty())return null;
-        try(Connection c=DB.getConnection();PreparedStatement s=c.prepareStatement("SELECT * FROM user WHERE email=?")){
-            s.setString(1,email.trim());
-            try(ResultSet r=s.executeQuery()){
-                if(!r.next()||!password.equals(r.getString("password")))return null;
-                int org=r.getInt("organization_id");Integer orgId=r.wasNull()?null:org;
-                return new User(r.getInt("id"),r.getString("firstname"),r.getString("lastname"),r.getString("username"),r.getString("email"),r.getString("phone"),r.getString("address"),r.getString("role"),orgId);
+
+    /** Returns the user with this email and password, or null if there isn't one. */
+    public User authenticate(String email, String password) throws SQLException {
+
+        if (email == null || password == null) {
+            return null;
+        }
+
+        String sql = "SELECT * FROM user WHERE email = ?";
+
+        try (Connection con = DB.getConnection();
+             PreparedStatement stmt = con.prepareStatement(sql)) {
+
+            stmt.setString(1, email.trim());
+
+            try (ResultSet rs = stmt.executeQuery()) {
+                // Compared here and not in the query, because MySQL ignores upper/lower case
+                if (rs.next() && password.equals(rs.getString("password"))) {
+                    return mapUser(rs);
+                }
             }
         }
+
+        return null;
+    }
+
+    private User mapUser(ResultSet rs) throws SQLException {
+
+        int organizationId = rs.getInt("organization_id");
+        boolean hasOrganization = !rs.wasNull();
+
+        return new User(
+            rs.getInt("id"),
+            rs.getString("firstname"),
+            rs.getString("lastname"),
+            rs.getString("username"),
+            rs.getString("email"),
+            rs.getString("phone"),
+            rs.getString("address"),
+            rs.getString("role"),
+            hasOrganization ? organizationId : null
+        );
     }
 }

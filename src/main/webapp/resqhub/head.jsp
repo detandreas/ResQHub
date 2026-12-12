@@ -9,7 +9,5 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="${root}/css/styles.css">
-<script src="${root}/js/store.js" defer></script>
-<script src="${root}/js/auth.js" defer></script>
 <script src="${root}/js/ui.js" defer></script>
 
