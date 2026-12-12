@@ -26,7 +26,7 @@ public class DashboardServlet extends HttpServlet {
             }
             req.setAttribute("events",events);req.setAttribute("received",received);req.setAttribute("pending",pending);
             req.setAttribute("pendingCount",pendingCount);req.setAttribute("receivedCount",receivedCount);
-            req.setAttribute("needs",new NeedDAO().getNeedsByOrganization(user.getOrganizationId()));
+            req.setAttribute("needs",new NeedDAO().findByOrganization(user.getOrganizationId()));
             req.getRequestDispatcher("/WEB-INF/views/organizationDashboard.jsp").forward(req,res);
         } catch(SQLException e){throw new ServletException(e);}
     }
