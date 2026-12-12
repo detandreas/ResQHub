@@ -16,6 +16,12 @@ public class Need {
     // Foreign Keys
     private Integer orgId;
     private Integer disasterId;
+    // Read-only details from other tables, filled in by NeedDAO
+    private String disasterTitle;
+    private DisasterType disasterType;
+    private String organizationName;
+    private double receivedQuantity; // delivered by contributors
+    private double pendingQuantity;  // pledged but not delivered yet
 
     /** Creates a new Need that is not yet stored in the DB. */
     public Need(String title, String unit, Category category, double requiredQuantity,
@@ -52,6 +58,11 @@ public class Need {
     public String getDescription() { return description; }
     public Integer getOrgId() { return orgId; }
     public Integer getDisasterId() { return disasterId; }
+    public String getDisasterTitle() { return disasterTitle; }
+    public DisasterType getDisasterType() { return disasterType; }
+    public String getOrganizationName() { return organizationName; }
+    public double getReceivedQuantity() { return receivedQuantity; }
+    public double getPendingQuantity() { return pendingQuantity; }
 
     // --- setters ---
     public void setId(Integer id) { this.id = id; }
@@ -63,6 +74,11 @@ public class Need {
     public void setDescription(String description) { this.description = description; }
     public void setOrgId(Integer orgId) { this.orgId = orgId; }
     public void setDisasterId(Integer disasterId) { this.disasterId = disasterId; }
+    public void setDisasterTitle(String disasterTitle) { this.disasterTitle = disasterTitle; }
+    public void setDisasterType(DisasterType disasterType) { this.disasterType = disasterType; }
+    public void setOrganizationName(String organizationName) { this.organizationName = organizationName; }
+    public void setReceivedQuantity(double receivedQuantity) { this.receivedQuantity = receivedQuantity; }
+    public void setPendingQuantity(double pendingQuantity) { this.pendingQuantity = pendingQuantity; }
 
     public void setAvailableSlots(List<TimeSlot> availableSlots) {
         this.availableSlots = availableSlots == null ? new ArrayList<TimeSlot>() : availableSlots;
