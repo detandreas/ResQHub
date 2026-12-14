@@ -36,10 +36,19 @@ public class RegisterNeedServlet extends HttpServlet {
             return;
         }
 
+        if (!loadEdit(request, response, user)) return;
+
         // Left here by doPost before its redirect; removed so that it is shown only once
         HttpSession session = request.getSession();
-        request.setAttribute("publishedNeed", session.getAttribute("publishedNeed"));
-        session.removeAttribute("publishedNeed");
+        Need existing = (Need) request.getAttribute("existingNeed");
+        if (existing == null) {
+            request.setAttribute("publishedNeed", session.getAttribute("publishedNeed"));
+            session.removeAttribute("publishedNeed");
+        } else if (existing.getId().equals(session.getAttribute("updatedNeedId"))) {
+            request.setAttribute("updatedNeed", session.getAttribute("updatedNeed"));
+            session.removeAttribute("updatedNeed");
+            session.removeAttribute("updatedNeedId");
+        }
 
         showForm(request, response, user);
     }
@@ -53,6 +62,7 @@ public class RegisterNeedServlet extends HttpServlet {
             return;
         }
 
+        if (!loadEdit(request, response, user)) return;
         try {
             Need need = readNeed(request, user.getOrganizationId());
             boolean allowedDisaster = false;
@@ -65,12 +75,24 @@ public class RegisterNeedServlet extends HttpServlet {
             if (!allowedDisaster) {
                 throw new IllegalArgumentException("Select a valid disaster event for your organization.");
             }
-            new NeedDAO().insert(need);
+            Need existing = (Need) request.getAttribute("existingNeed");
+            if (existing == null) {
+                new NeedDAO().insert(need);
+            } else {
+                need.setId(existing.getId());
+                new NeedDAO().update(need);
+            }
 
             // Redirect after saving, so that refreshing the page can't publish the need again
-            request.getSession().setAttribute("publishedNeed", "“" + need.getTitle() + "” ("
-                + Html.number(need.getRequiredQuantity()) + " " + need.getUnit() + ") is now live.");
-            response.sendRedirect(request.getContextPath() + "/resqhub/publish");
+            String amount = Html.number(need.getRequiredQuantity()) + " " + need.getUnit();
+            if (existing == null) {
+                request.getSession().setAttribute("publishedNeed", "“" + need.getTitle() + "” (" + amount + ") is now live.");
+            } else {
+                request.getSession().setAttribute("updatedNeedId", existing.getId());
+                request.getSession().setAttribute("updatedNeed", "“" + need.getTitle() + "” now asks for " + amount + ".");
+            }
+            response.sendRedirect(request.getContextPath() + "/resqhub/publish"
+                + (existing == null ? "" : "?id=" + existing.getId()));
 
         } catch (IllegalArgumentException e) {
             request.setAttribute("error", e.getMessage());
@@ -81,6 +103,28 @@ public class RegisterNeedServlet extends HttpServlet {
             request.setAttribute("error", "The need could not be saved.");
             showForm(request, response, user);
         }
+    }
+
+    /** The same endpoint handles editing when an owned need ID is supplied. */
+    private boolean loadEdit(HttpServletRequest request, HttpServletResponse response, User user)
+            throws ServletException, IOException {
+        String rawId = request.getParameter("id");
+        if (rawId == null) return true;
+        try {
+            Need existing = new NeedDAO().findOwned(Integer.parseInt(rawId), user.getOrganizationId());
+            if (existing != null) {
+                request.setAttribute("existingNeed", existing);
+                return true;
+            }
+        } catch (NumberFormatException e) {
+            // Invalid ID is treated like a missing need.
+        } catch (SQLException e) {
+            throw new ServletException(e);
+        }
+        request.setAttribute("notFound", true);
+        response.setStatus(HttpServletResponse.SC_NOT_FOUND);
+        showForm(request, response, user);
+        return false;
     }
 
     private void showForm(HttpServletRequest request, HttpServletResponse response, User user)

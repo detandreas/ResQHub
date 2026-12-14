@@ -90,6 +90,7 @@ Organization organization = (Organization) request.getAttribute("organization");
                         </div>
                         <div class="row__side">
                             <strong class="row__qty"><%= Html.number(need.getRemainingQuantity()) %><small><%= Html.esc(need.getUnit()) %></small></strong>
+                            <a class="btn btn--sm" href="publish?id=<%= need.getId() %>">Edit need</a>
                         </div>
                     </article>
                 <% } %>
