@@ -12,7 +12,9 @@
 <body>
     <a class="skip" href="#main">Skip to content</a>
 
-    <jsp:include page="header.jsp" />
+    <jsp:include page="header.jsp">
+        <jsp:param name="bare" value="true"/>
+    </jsp:include>
 
     <main class="wrap" id="main">
         <div class="login">
@@ -47,6 +49,7 @@
                 <div class="guest-entry">
                     <a class="btn btn--ghost btn--lg" href="home">Continue as Guest</a>
                 </div>
+                <p class="account-prompt">Don't have an account? <a href="register.jsp">Register now</a></p>
             </section>
         </div>
     </main>

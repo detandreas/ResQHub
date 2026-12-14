@@ -14,6 +14,7 @@
                 </svg>
                 <span class="brand__name">ResQ<span>Hub</span></span>
             </a>
+            <% if (!"true".equals(request.getParameter("bare"))) { %>
             <nav class="nav" aria-label="Main">
                 <a href="<%= response.encodeURL(request.getContextPath() + "/resqhub/home") %>" ${param.active == 'home' ? 'aria-current="page"' : ''}>Home</a>
                 <% if (user != null && user.isOrganizationRepresentative()) { %>
@@ -33,6 +34,7 @@
                     </form>
                 <% } %>
             </div>
+            <% } %>
         </div>
     </header>
 
