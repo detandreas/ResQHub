@@ -14,6 +14,7 @@
                 </svg>
                 <span class="brand__name">ResQ<span>Hub</span></span>
             </a>
+            <% if (!"true".equals(request.getParameter("bare"))) { %>
             <nav class="nav" aria-label="Main">
                 <a href="home" ${param.active == 'home' ? 'aria-current="page"' : ''}>Home</a>
                 <a class="hub-only" href="dashboard" ${param.active == 'dashboard' ? 'aria-current="page"' : ''}>My organization</a>
@@ -31,6 +32,7 @@
                     </form>
                 <% } %>
             </div>
+            <% } %>
         </div>
     </header>
 
