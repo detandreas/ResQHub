@@ -5,6 +5,9 @@ import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
+import java.util.HashSet;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -89,7 +92,7 @@ public class RegisterNeedServlet extends HttpServlet {
                 request.getSession().setAttribute("publishedNeed", "“" + need.getTitle() + "” (" + amount + ") is now live.");
             } else {
                 request.getSession().setAttribute("updatedNeedId", existing.getId());
-                request.getSession().setAttribute("updatedNeed", "“" + need.getTitle() + "” now asks for " + amount + ".");
+                request.getSession().setAttribute("updatedNeed", describeChanges(existing, need));
             }
             response.sendRedirect(request.getContextPath() + "/resqhub/publish"
                 + (existing == null ? "" : "?id=" + existing.getId()));
@@ -103,6 +106,42 @@ public class RegisterNeedServlet extends HttpServlet {
             request.setAttribute("error", "The need could not be saved.");
             showForm(request, response, user);
         }
+    }
+
+    /** Summarizes only the fields changed by the representative. */
+    private String describeChanges(Need previous, Need current) {
+        List<String> changes = new ArrayList<>();
+        if (!Objects.equals(previous.getTitle(), current.getTitle()))
+            changes.add("Title: “" + previous.getTitle() + "” → “" + current.getTitle() + "”");
+        if (Double.compare(previous.getRequiredQuantity(), current.getRequiredQuantity()) != 0)
+            changes.add("Quantity: " + Html.number(previous.getRequiredQuantity()) + " → "
+                + Html.number(current.getRequiredQuantity()));
+        if (!Objects.equals(previous.getUnit(), current.getUnit()))
+            changes.add("Unit: " + previous.getUnit() + " → " + current.getUnit());
+        if (previous.getCategory() != current.getCategory())
+            changes.add("Category: " + previous.getCategory().getDisplayName() + " → "
+                + current.getCategory().getDisplayName());
+        if (!Objects.equals(previous.getDisasterId(), current.getDisasterId()))
+            changes.add("Disaster event updated");
+        if (!Objects.equals(previous.getDeliveryLocation(), current.getDeliveryLocation()))
+            changes.add("Delivery / meeting point updated");
+        String oldNotes = previous.getDescription() == null ? "" : previous.getDescription();
+        String newNotes = current.getDescription() == null ? "" : current.getDescription();
+        if (!oldNotes.equals(newNotes))
+            changes.add("Notes updated");
+
+        LocalDateTime now = LocalDateTime.now();
+        Set<LocalDateTime> oldTimes = new HashSet<>();
+        Set<LocalDateTime> newTimes = new HashSet<>();
+        for (TimeSlot slot : previous.getAvailableSlots())
+            if (slot.getDateTime().isAfter(now)) oldTimes.add(slot.getDateTime());
+        for (TimeSlot slot : current.getAvailableSlots())
+            if (slot.getDateTime().isAfter(now)) newTimes.add(slot.getDateTime());
+        if (!oldTimes.equals(newTimes))
+            changes.add("Available delivery times updated");
+
+        if (changes.isEmpty()) return "No changes were made to “" + current.getTitle() + "”.";
+        return "“" + current.getTitle() + "” updated. " + String.join("; ", changes) + ".";
     }
 
     /** The same endpoint handles editing when an owned need ID is supplied. */
