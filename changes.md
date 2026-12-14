@@ -96,3 +96,18 @@ private Integer organizationId;
 public boolean isOrganizationRepresentative()
 // getters and setters for all fields: public
 ```
+
+### TimeSlot `(new class)`
+
+**Fields**
+
+```java
+private Integer id;
+private LocalDateTime dateTime;
+private Integer needId;
+```
+**Methods**
+
+```java
+// getters and setters for all fields: public
+```
