@@ -5,6 +5,12 @@ import java.math.BigDecimal;
 /** Helpers for printing values inside the JSP pages. */
 public class Html {
 
+    /**
+     * Added to CSS and JS links (styles.css?v=...). It changes on every deploy, so browsers
+     * download the new files instead of using an old copy from their cache.
+     */
+    public static final long VERSION = System.currentTimeMillis();
+
     /** Escapes a value so that text typed by users can't add HTML to a page; null becomes "". */
     public static String esc(Object value) {
         if (value == null) {

@@ -27,6 +27,25 @@ public class OrganizationDAO {
         return null;
     }
 
+    public Organization findByName(String name) throws SQLException {
+
+        String sql = "SELECT * FROM organization WHERE name = ?";
+
+        try (Connection con = DB.getConnection();
+             PreparedStatement stmt = con.prepareStatement(sql)) {
+
+            stmt.setString(1, name);
+
+            try (ResultSet rs = stmt.executeQuery()) {
+                if (rs.next()) {
+                    return mapOrganization(rs);
+                }
+            }
+        }
+
+        return null;
+    }
+
     public List<Organization> findAll() throws SQLException {
 
         List<Organization> organizations = new ArrayList<>();
