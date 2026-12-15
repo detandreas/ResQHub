@@ -12,7 +12,8 @@ boolean isHub = "hub".equals(request.getParameter("role"));
     <%@ include file="head.jsp" %>
     <title>Create an account | ResQHub</title>
     <meta name="description" content="Create a ResQHub account as a contributor or as an organization representative.">
-    <script src="js/pages/register.js" defer></script>
+    <script src="js/pages/register.js?v=${v}" defer></script>
+    <script src="js/password.js?v=${v}" defer></script>
 </head>
 
 <body>
@@ -61,7 +62,9 @@ boolean isHub = "hub".equals(request.getParameter("role"));
                         </div>
                         <div class="field wide">
                             <label class="field__label" for="password">Password (at least 6 characters)</label>
-                            <input class="input" id="password" name="password" type="password" minlength="6" maxlength="64" autocomplete="new-password" required>
+                            <div class="password">
+                                <input class="input" id="password" name="password" type="password" minlength="6" maxlength="64" autocomplete="new-password" required>
+                            </div>
                         </div>
                     </div>
                     <div id="organization-fields" <%= isHub ? "" : "hidden" %>>

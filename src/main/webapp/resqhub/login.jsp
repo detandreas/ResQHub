@@ -7,6 +7,7 @@
     <%@ include file="head.jsp" %>
     <title>Sign in | ResQHub</title>
     <meta name="description" content="Sign in to ResQHub as a contributor or as an organization representative.">
+    <script src="js/password.js?v=${v}" defer></script>
 </head>
 
 <body>
@@ -35,7 +36,9 @@
                     </div>
                     <div class="field">
                         <label class="field__label" for="password">Password</label>
-                        <input class="input" id="password" name="password" type="password" required maxlength="64" autocomplete="current-password">
+                        <div class="password">
+                            <input class="input" id="password" name="password" type="password" required maxlength="64" autocomplete="current-password">
+                        </div>
                     </div>
                     <div class="form-message" id="form-message" aria-live="polite">
                         <% if (request.getAttribute("error") != null) { %>
