@@ -6,11 +6,11 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Timestamp;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.HashSet;
-import java.util.Set;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 import resqhub.models.Category;
 import resqhub.models.DisasterType;
@@ -68,134 +68,120 @@ public class NeedDAO {
         return needs;
     }
 
-    /** Loads an owned need and its delivery times. */
+    /** A need of the given organization with its delivery times, or null if there is none. */
     public Need findOwned(int id, int organizationId) throws SQLException {
+
+        String sql = SELECT_NEEDS + " WHERE n.id = ? AND n.organization_id = ?" + NEWEST_FIRST;
+
         try (Connection con = DB.getConnection();
-             PreparedStatement stmt = con.prepareStatement(SELECT_NEEDS
-                 + " WHERE n.id = ? AND n.organization_id = ?" + NEWEST_FIRST)) {
+             PreparedStatement stmt = con.prepareStatement(sql)) {
+
             stmt.setInt(1, id);
             stmt.setInt(2, organizationId);
-            Need need;
+
             try (ResultSet rs = stmt.executeQuery()) {
-                if (!rs.next()) return null;
-                need = mapNeed(rs);
-            }
-            try (PreparedStatement times = con.prepareStatement(
-                    "SELECT datetime FROM timeslot WHERE need_id = ? ORDER BY datetime")) {
-                times.setInt(1, id);
-                try (ResultSet rs = times.executeQuery()) {
-                    while (rs.next()) {
-                        need.getAvailableSlots().add(new TimeSlot(rs.getTimestamp("datetime").toLocalDateTime(), id));
-                    }
+                if (!rs.next()) {
+                    return null;
                 }
+                Need need = mapNeed(rs);
+                need.setAvailableSlots(findTimeSlots(con, id));
+                return need;
             }
-            return need;
         }
     }
 
-    /** Updates an owned need and reconciles slots without deleting referenced slots. */
-    public void update(Need need) throws SQLException {
-        try (Connection con = DB.getConnection()) {
-            con.setAutoCommit(false);
-            try {
-                int id = need.getId();
-                String oldUnit, oldCategory, oldLocation;
-                int oldDisaster;
-                try (PreparedStatement stmt = con.prepareStatement(
-                        "SELECT * FROM need WHERE id = ? AND organization_id = ? FOR UPDATE")) {
-                    stmt.setInt(1, id);
-                    stmt.setInt(2, need.getOrgId());
-                    try (ResultSet rs = stmt.executeQuery()) {
-                        if (!rs.next()) throw new IllegalArgumentException("This need does not belong to your organization.");
-                        oldUnit = rs.getString("unit");
-                        oldCategory = rs.getString("category");
-                        oldLocation = rs.getString("location");
-                        oldDisaster = rs.getInt("disaster_id");
-                    }
-                }
-                double committed = 0;
-                Set<Integer> referenced = new HashSet<>();
-                boolean pending = false;
-                try (PreparedStatement stmt = con.prepareStatement(
-                        "SELECT timeslot_id, quantity, status FROM pledge WHERE need_id = ? FOR UPDATE")) {
-                    stmt.setInt(1, id);
-                    try (ResultSet rs = stmt.executeQuery()) {
-                        while (rs.next()) {
-                            referenced.add(rs.getInt("timeslot_id"));
-                            String status = rs.getString("status");
-                            if ("pending".equalsIgnoreCase(status) || "received".equalsIgnoreCase(status)) {
-                                committed += rs.getDouble("quantity");
-                            }
-                            if ("pending".equalsIgnoreCase(status)) pending = true;
-                        }
-                    }
-                }
-                if (need.getRequiredQuantity() < committed)
-                    throw new IllegalArgumentException("Required quantity cannot go below " + committed + " already received or pledged.");
-                if (committed > 0 && (!oldUnit.equals(need.getUnit())
-                        || !oldCategory.equalsIgnoreCase(need.getCategory().getDisplayName())
-                        || oldDisaster != need.getDisasterId()))
-                    throw new IllegalArgumentException("Disaster event, category and unit cannot change while aid is received or pledged.");
-                if (pending && !oldLocation.equals(need.getDeliveryLocation()))
-                    throw new IllegalArgumentException("Delivery / meeting point cannot change while offers are pending.");
+    private List<TimeSlot> findTimeSlots(Connection con, int needId) throws SQLException {
 
-                LocalDateTime now = LocalDateTime.now();
-                Set<LocalDateTime> requested = new HashSet<>();
-                for (TimeSlot slot : need.getAvailableSlots()) requested.add(slot.getDateTime());
-                Set<LocalDateTime> existing = new HashSet<>();
-                List<Integer> remove = new ArrayList<>();
-                try (PreparedStatement stmt = con.prepareStatement(
-                        "SELECT id, datetime FROM timeslot WHERE need_id = ? FOR UPDATE")) {
-                    stmt.setInt(1, id);
-                    try (ResultSet rs = stmt.executeQuery()) {
-                        while (rs.next()) {
-                            int slotId = rs.getInt("id");
-                            LocalDateTime time = rs.getTimestamp("datetime").toLocalDateTime();
-                            existing.add(time);
-                            if (!requested.contains(time) && time.isAfter(now)) {
-                                if (referenced.contains(slotId))
-                                    throw new IllegalArgumentException("Available delivery times must retain dates and times with existing offers.");
-                                remove.add(slotId);
-                            }
-                        }
-                    }
+        List<TimeSlot> slots = new ArrayList<>();
+        String sql = "SELECT id, datetime FROM timeslot WHERE need_id = ? ORDER BY datetime";
+
+        try (PreparedStatement stmt = con.prepareStatement(sql)) {
+
+            stmt.setInt(1, needId);
+
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    slots.add(new TimeSlot(rs.getInt("id"), rs.getTimestamp("datetime").toLocalDateTime(), needId));
                 }
-                for (LocalDateTime time : requested) {
-                    if (!time.isAfter(now))
-                        throw new IllegalArgumentException("Delivery times must be in the future.");
-                }
-                try (PreparedStatement stmt = con.prepareStatement(
-                        "UPDATE need SET title=?, unit=?, category=?, quantity=?, location=?, description=?, disaster_id=?"
-                        + " WHERE id=? AND organization_id=?")) {
-                    stmt.setString(1, need.getTitle());
-                    stmt.setString(2, need.getUnit());
-                    stmt.setString(3, need.getCategory().getDisplayName());
-                    stmt.setDouble(4, need.getRequiredQuantity());
-                    stmt.setString(5, need.getDeliveryLocation());
-                    stmt.setString(6, need.getDescription());
-                    stmt.setInt(7, need.getDisasterId());
-                    stmt.setInt(8, id);
-                    stmt.setInt(9, need.getOrgId());
-                    stmt.executeUpdate();
-                }
-                try (PreparedStatement stmt = con.prepareStatement("DELETE FROM timeslot WHERE id=? AND need_id=?")) {
-                    for (Integer slotId : remove) {
-                        stmt.setInt(1, slotId);
-                        stmt.setInt(2, id);
-                        stmt.executeUpdate();
-                    }
-                }
-                List<TimeSlot> additions = new ArrayList<>();
-                for (LocalDateTime time : requested) {
-                    if (!existing.contains(time)) additions.add(new TimeSlot(time, id));
-                }
-                insertTimeSlots(con, id, additions);
+            }
+        }
+
+        return slots;
+    }
+
+    /**
+     * Saves an edited need and its new delivery times together.
+     * Upcoming times that contributors have not chosen are replaced by the new ones;
+     * times that already have an offer are kept.
+     */
+    public void update(Need need) throws SQLException {
+
+        try (Connection con = DB.getConnection()) {
+
+            con.setAutoCommit(false);
+
+            try {
+                updateNeed(con, need);
+                deleteFreeTimeSlots(con, need.getId());
+                insertTimeSlots(con, need.getId(), newTimeSlots(con, need));
                 con.commit();
-            } catch (SQLException | RuntimeException e) {
+            } catch (SQLException e) {
                 con.rollback();
                 throw e;
             }
         }
+    }
+
+    private void updateNeed(Connection con, Need need) throws SQLException {
+
+        String sql = "UPDATE need"
+            + " SET title = ?, unit = ?, category = ?, quantity = ?, location = ?, description = ?, disaster_id = ?"
+            + " WHERE id = ? AND organization_id = ?";
+
+        try (PreparedStatement stmt = con.prepareStatement(sql)) {
+
+            stmt.setString(1, need.getTitle());
+            stmt.setString(2, need.getUnit());
+            stmt.setString(3, need.getCategory().getDisplayName());
+            stmt.setDouble(4, need.getRequiredQuantity());
+            stmt.setString(5, need.getDeliveryLocation());
+            stmt.setString(6, need.getDescription());
+            stmt.setInt(7, need.getDisasterId());
+            stmt.setInt(8, need.getId());
+            stmt.setInt(9, need.getOrgId());
+            stmt.executeUpdate();
+        }
+    }
+
+    /** Deletes the upcoming times of a need that no pledge points to. */
+    private void deleteFreeTimeSlots(Connection con, int needId) throws SQLException {
+
+        String sql = "DELETE FROM timeslot WHERE need_id = ? AND datetime > ?"
+            + " AND NOT EXISTS (SELECT 1 FROM pledge p WHERE p.timeslot_id = timeslot.id)";
+
+        try (PreparedStatement stmt = con.prepareStatement(sql)) {
+
+            stmt.setInt(1, needId);
+            stmt.setTimestamp(2, Timestamp.valueOf(LocalDateTime.now()));
+            stmt.executeUpdate();
+        }
+    }
+
+    /** The times of the edited need that are not in the database any more (or yet). */
+    private List<TimeSlot> newTimeSlots(Connection con, Need need) throws SQLException {
+
+        Set<LocalDateTime> saved = new HashSet<>();
+        for (TimeSlot slot : findTimeSlots(con, need.getId())) {
+            saved.add(slot.getDateTime());
+        }
+
+        List<TimeSlot> slots = new ArrayList<>();
+        for (TimeSlot slot : need.getAvailableSlots()) {
+            if (!saved.contains(slot.getDateTime())) {
+                slots.add(slot);
+            }
+        }
+        return slots;
     }
 
     /** Saves a need and its delivery times together: if one insert fails, nothing is saved. */
