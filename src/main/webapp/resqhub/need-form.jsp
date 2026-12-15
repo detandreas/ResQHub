@@ -155,7 +155,6 @@ double committed = need.getReceivedQuantity() + need.getPendingQuantity();
                     <div class="form-done__actions" id="need-saved-actions">
                         <% if (editing) { %>
                             <a class="btn btn--loud" href="dashboard">Back to my organization</a>
-                            <a class="btn btn--ghost" href="home#needs">View on Home</a>
                             <a class="btn btn--ghost" href="publish?id=<%= existing.getId() %>">Keep editing</a>
                         <% } else { %>
                             <a class="btn btn--loud" href="publish">Publish another</a>
