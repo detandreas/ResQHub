@@ -23,7 +23,7 @@ List<Organization> organizations = (List<Organization>) request.getAttribute("or
     <%@ include file="head.jsp" %>
     <title>ResQHub | Every need matters</title>
     <meta name="description" content="Find relief needs published by local organizations and pledge what you can give.">
-    <script src="js/pages/home.js" defer></script>
+    <script src="js/pages/home.js?v=${v}" defer></script>
 </head>
 
 <body data-role="${authenticated_user.organizationRepresentative ? 'hub' : 'citizen'}">

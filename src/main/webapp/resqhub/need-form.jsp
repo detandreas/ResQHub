@@ -67,8 +67,8 @@ double committed = need.getReceivedQuantity() + need.getPendingQuantity();
     <%@ include file="head.jsp" %>
     <title><%= editing ? "Edit relief need" : "Publish a need" %> | ResQHub</title>
     <meta name="description" content="Publish or edit a relief need for a disaster event.">
-    <script src="js/pages/slot-picker.js" defer></script>
-    <script src="js/pages/need-form.js" defer></script>
+    <script src="js/pages/slot-picker.js?v=${v}" defer></script>
+    <script src="js/pages/need-form.js?v=${v}" defer></script>
 </head>
 
 <body data-role="hub">
