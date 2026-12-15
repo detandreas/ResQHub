@@ -4,12 +4,9 @@ import java.io.IOException;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
-import java.util.Locale;
-import java.util.Objects;
-import java.util.Set;
-import java.util.HashSet;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import javax.servlet.ServletException;
 import javax.servlet.http.HttpServlet;
@@ -26,7 +23,10 @@ import resqhub.models.Need;
 import resqhub.models.TimeSlot;
 import resqhub.models.User;
 
-/** Shows the "Publish a need" form and saves the need. */
+/**
+ * Shows the "Publish a need" form and saves the need.
+ * With ?id=... the same form edits a need of the user's organization.
+ */
 public class RegisterNeedServlet extends HttpServlet {
 
     private static final int MAX_QUANTITY = 100000;
@@ -39,20 +39,18 @@ public class RegisterNeedServlet extends HttpServlet {
             return;
         }
 
-        if (!loadEdit(request, response, user)) return;
+        Need existing = findExistingNeed(request, user);
+        if (request.getParameter("id") != null && existing == null) {
+            showNotFound(request, response, user);
+            return;
+        }
 
         // Left here by doPost before its redirect; removed so that it is shown only once
         HttpSession session = request.getSession();
-        Need existing = (Need) request.getAttribute("existingNeed");
-        if (existing == null) {
-            request.setAttribute("publishedNeed", session.getAttribute("publishedNeed"));
-            session.removeAttribute("publishedNeed");
-        } else if (existing.getId().equals(session.getAttribute("updatedNeedId"))) {
-            request.setAttribute("updatedNeed", session.getAttribute("updatedNeed"));
-            session.removeAttribute("updatedNeed");
-            session.removeAttribute("updatedNeedId");
-        }
+        request.setAttribute("savedMessage", session.getAttribute("savedMessage"));
+        session.removeAttribute("savedMessage");
 
+        request.setAttribute("existingNeed", existing);
         showForm(request, response, user);
     }
 
@@ -65,105 +63,100 @@ public class RegisterNeedServlet extends HttpServlet {
             return;
         }
 
-        if (!loadEdit(request, response, user)) return;
+        Need existing = findExistingNeed(request, user);
+        if (request.getParameter("id") != null && existing == null) {
+            showNotFound(request, response, user);
+            return;
+        }
+        request.setAttribute("existingNeed", existing);
+
         try {
             Need need = readNeed(request, user.getOrganizationId());
-            boolean allowedDisaster = false;
-            for (Disaster disaster : new DisasterDAO().findByOrganization(user.getOrganizationId())) {
-                if (disaster.getId().equals(need.getDisasterId())) {
-                    allowedDisaster = true;
-                    break;
-                }
-            }
-            if (!allowedDisaster) {
-                throw new IllegalArgumentException("Select a valid disaster event for your organization.");
-            }
-            Need existing = (Need) request.getAttribute("existingNeed");
+            checkDisaster(need, user.getOrganizationId());
+
+            String message;
+            String formUrl = request.getContextPath() + "/resqhub/publish";
             if (existing == null) {
                 new NeedDAO().insert(need);
+                message = "“" + need.getTitle() + "” (" + Html.number(need.getRequiredQuantity())
+                    + " " + need.getUnit() + ") is now live.";
             } else {
+                checkEditAllowed(existing, need);
                 need.setId(existing.getId());
                 new NeedDAO().update(need);
+                message = "“" + need.getTitle() + "” has been updated.";
+                formUrl += "?id=" + need.getId();
             }
 
-            // Redirect after saving, so that refreshing the page can't publish the need again
-            String amount = Html.number(need.getRequiredQuantity()) + " " + need.getUnit();
-            if (existing == null) {
-                request.getSession().setAttribute("publishedNeed", "“" + need.getTitle() + "” (" + amount + ") is now live.");
-            } else {
-                request.getSession().setAttribute("updatedNeedId", existing.getId());
-                request.getSession().setAttribute("updatedNeed", describeChanges(existing, need));
-            }
-            response.sendRedirect(request.getContextPath() + "/resqhub/publish"
-                + (existing == null ? "" : "?id=" + existing.getId()));
+            // Redirect after saving, so that refreshing the page can't save the need again
+            request.getSession().setAttribute("savedMessage", message);
+            response.sendRedirect(formUrl);
 
         } catch (IllegalArgumentException e) {
             request.setAttribute("error", e.getMessage());
             showForm(request, response, user);
 
         } catch (SQLException e) {
-            getServletContext().log("Publishing a need failed", e);
+            getServletContext().log("Saving a need failed", e);
             request.setAttribute("error", "The need could not be saved.");
             showForm(request, response, user);
         }
     }
 
-    /** Summarizes only the fields changed by the representative. */
-    private String describeChanges(Need previous, Need current) {
-        List<String> changes = new ArrayList<>();
-        if (!Objects.equals(previous.getTitle(), current.getTitle()))
-            changes.add("Title: “" + previous.getTitle() + "” → “" + current.getTitle() + "”");
-        if (Double.compare(previous.getRequiredQuantity(), current.getRequiredQuantity()) != 0)
-            changes.add("Quantity: " + Html.number(previous.getRequiredQuantity()) + " → "
-                + Html.number(current.getRequiredQuantity()));
-        if (!Objects.equals(previous.getUnit(), current.getUnit()))
-            changes.add("Unit: " + previous.getUnit() + " → " + current.getUnit());
-        if (previous.getCategory() != current.getCategory())
-            changes.add("Category: " + previous.getCategory().getDisplayName() + " → "
-                + current.getCategory().getDisplayName());
-        if (!Objects.equals(previous.getDisasterId(), current.getDisasterId()))
-            changes.add("Disaster event updated");
-        if (!Objects.equals(previous.getDeliveryLocation(), current.getDeliveryLocation()))
-            changes.add("Delivery / meeting point updated");
-        String oldNotes = previous.getDescription() == null ? "" : previous.getDescription();
-        String newNotes = current.getDescription() == null ? "" : current.getDescription();
-        if (!oldNotes.equals(newNotes))
-            changes.add("Notes updated");
-
-        LocalDateTime now = LocalDateTime.now();
-        Set<LocalDateTime> oldTimes = new HashSet<>();
-        Set<LocalDateTime> newTimes = new HashSet<>();
-        for (TimeSlot slot : previous.getAvailableSlots())
-            if (slot.getDateTime().isAfter(now)) oldTimes.add(slot.getDateTime());
-        for (TimeSlot slot : current.getAvailableSlots())
-            if (slot.getDateTime().isAfter(now)) newTimes.add(slot.getDateTime());
-        if (!oldTimes.equals(newTimes))
-            changes.add("Available delivery times updated");
-
-        if (changes.isEmpty()) return "No changes were made to “" + current.getTitle() + "”.";
-        return "“" + current.getTitle() + "” updated. " + String.join("; ", changes) + ".";
-    }
-
-    /** The same endpoint handles editing when an owned need ID is supplied. */
-    private boolean loadEdit(HttpServletRequest request, HttpServletResponse response, User user)
-            throws ServletException, IOException {
-        String rawId = request.getParameter("id");
-        if (rawId == null) return true;
+    /** The need named by ?id=..., or null if there is no id or the need belongs to another organization. */
+    private Need findExistingNeed(HttpServletRequest request, User user) throws ServletException {
+        String id = request.getParameter("id");
+        if (id == null) {
+            return null;
+        }
         try {
-            Need existing = new NeedDAO().findOwned(Integer.parseInt(rawId), user.getOrganizationId());
-            if (existing != null) {
-                request.setAttribute("existingNeed", existing);
-                return true;
-            }
+            return new NeedDAO().findOwned(Integer.parseInt(id), user.getOrganizationId());
         } catch (NumberFormatException e) {
-            // Invalid ID is treated like a missing need.
+            return null;
         } catch (SQLException e) {
             throw new ServletException(e);
         }
+    }
+
+    /** The disaster must be one that the user's organization responds to. */
+    private void checkDisaster(Need need, int organizationId) throws SQLException {
+        for (Disaster disaster : new DisasterDAO().findByOrganization(organizationId)) {
+            if (disaster.getId().equals(need.getDisasterId())) {
+                return;
+            }
+        }
+        throw new IllegalArgumentException("Select a valid disaster event for your organization.");
+    }
+
+    /** Contributors have already pledged against the need, so some fields can't change any more. */
+    private void checkEditAllowed(Need existing, Need edited) {
+        double pending = existing.getPendingQuantity();
+        double committed = existing.getReceivedQuantity() + pending;
+
+        if (edited.getRequiredQuantity() < committed) {
+            throw new IllegalArgumentException("Required quantity cannot go below "
+                + Html.number(committed) + ", the amount already received or pledged.");
+        }
+
+        boolean sameKind = existing.getUnit().equals(edited.getUnit())
+            && existing.getCategory() == edited.getCategory()
+            && existing.getDisasterId().equals(edited.getDisasterId());
+        if (committed > 0 && !sameKind) {
+            throw new IllegalArgumentException(
+                "Disaster event, category and unit cannot change while aid is received or pledged.");
+        }
+
+        if (pending > 0 && !existing.getDeliveryLocation().equals(edited.getDeliveryLocation())) {
+            throw new IllegalArgumentException(
+                "Delivery / meeting point cannot change while offers are pending.");
+        }
+    }
+
+    private void showNotFound(HttpServletRequest request, HttpServletResponse response, User user)
+            throws ServletException, IOException {
         request.setAttribute("notFound", true);
         response.setStatus(HttpServletResponse.SC_NOT_FOUND);
         showForm(request, response, user);
-        return false;
     }
 
     private void showForm(HttpServletRequest request, HttpServletResponse response, User user)
@@ -183,9 +176,6 @@ public class RegisterNeedServlet extends HttpServlet {
         int disasterId;
         try {
             disasterId = Integer.parseInt(required(request, "eventId", "disaster event", 10));
-            if (disasterId < 1) {
-                throw new NumberFormatException();
-            }
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException("Select a valid disaster event.");
         }
@@ -198,14 +188,15 @@ public class RegisterNeedServlet extends HttpServlet {
         }
 
         String title = required(request, "title", "need title", 80);
+
         int quantity;
         try {
             quantity = Integer.parseInt(required(request, "quantity", "required quantity", 10));
         } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("Required quantity must be a whole number between 1 and 100000.");
+            quantity = 0;
         }
         if (quantity < 1 || quantity > MAX_QUANTITY) {
-            throw new IllegalArgumentException("Required quantity must be between 1 and 100000.");
+            throw new IllegalArgumentException("Required quantity must be a whole number between 1 and " + MAX_QUANTITY + ".");
         }
 
         String unit = required(request, "unit", "unit", 30);
@@ -221,7 +212,7 @@ public class RegisterNeedServlet extends HttpServlet {
             throw new IllegalArgumentException("Select at least one delivery time.");
         }
         List<TimeSlot> slots = new ArrayList<>();
-        for (String time : value.split(",", -1)) {
+        for (String time : value.split(",", -1)) { // -1 keeps empty parts, so they are rejected below
             LocalDateTime dateTime;
             try {
                 dateTime = LocalDateTime.parse(time);

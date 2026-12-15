@@ -1,11 +1,36 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ page import="java.time.LocalDateTime" %>
 <%@ page import="java.util.List" %>
 <%@ page import="resqhub.controllers.Html" %>
+<%@ page import="resqhub.models.Category" %>
 <%@ page import="resqhub.models.Disaster" %>
-<%@ page import="resqhub.models.Organization" %>
 <%@ page import="resqhub.models.Need" %>
+<%@ page import="resqhub.models.Organization" %>
 <%@ page import="resqhub.models.TimeSlot" %>
-<%@ page import="java.time.LocalDateTime" %>
+<%!
+/** What a field shows: what the user typed if the form came back with an error, else the saved value. */
+String field(HttpServletRequest request, String name, Object saved) {
+    String typed = request.getParameter(name);
+    if (typed != null) {
+        return typed;
+    }
+    return saved == null ? "" : saved.toString();
+}
+
+/** The need's upcoming delivery times for the calendar, e.g. "2026-12-20T10:00,2026-12-21T14:00". */
+String upcomingTimes(Need need) {
+    StringBuilder times = new StringBuilder();
+    for (TimeSlot slot : need.getAvailableSlots()) {
+        if (slot.getDateTime().isAfter(LocalDateTime.now())) {
+            if (times.length() > 0) {
+                times.append(",");
+            }
+            times.append(slot.getDateTime());
+        }
+    }
+    return times.toString();
+}
+%>
 <%
 // The data comes from RegisterNeedServlet, so opening need-form.jsp directly goes there first
 if (request.getAttribute("disasters") == null) {
@@ -14,38 +39,25 @@ if (request.getAttribute("disasters") == null) {
 }
 List<Disaster> disasters = (List<Disaster>) request.getAttribute("disasters");
 Organization organization = (Organization) request.getAttribute("organization");
-boolean published = request.getAttribute("publishedNeed") != null;
-boolean updated = request.getAttribute("updatedNeed") != null;
-boolean saved = published || updated;
-boolean notFound = Boolean.TRUE.equals(request.getAttribute("notFound"));
+boolean saved = request.getAttribute("savedMessage") != null;
+boolean notFound = request.getAttribute("notFound") != null;
+
+// Editing fills the form with the need; a new need starts empty, at the organization's own address
 Need existing = (Need) request.getAttribute("existingNeed");
 boolean editing = existing != null;
-boolean submitted = "POST".equals(request.getMethod());
-double committed = editing ? existing.getReceivedQuantity() + existing.getPendingQuantity() : 0;
-String eventId = submitted ? request.getParameter("eventId") : editing ? existing.getDisasterId().toString() : "";
-String category = submitted ? request.getParameter("category") : editing ? existing.getCategory().getDisplayName() : "Goods";
-String title = submitted ? request.getParameter("title") : editing ? existing.getTitle() : "";
-String quantity = submitted ? request.getParameter("quantity") : editing ? java.math.BigDecimal.valueOf(existing.getRequiredQuantity()).stripTrailingZeros().toPlainString() : "";
-String unit = submitted ? request.getParameter("unit") : editing ? existing.getUnit() : "";
-String notes = submitted ? request.getParameter("notes") : editing ? existing.getDescription() : "";
-String slots = submitted ? request.getParameter("slots") : "";
-if (editing && !submitted) {
-    StringBuilder times = new StringBuilder();
-    for (TimeSlot slot : existing.getAvailableSlots()) {
-        if (slot.getDateTime().isAfter(LocalDateTime.now())) {
-            if (times.length() > 0) times.append(",");
-            times.append(slot.getDateTime().toString());
-        }
-    }
-    slots = times.toString();
-}
+Need need = editing ? existing : new Need("", "", Category.GOODS, 0, organization.getAddress(), null, "", null, null);
 
-// When the form comes back with an error, the fields keep what the user typed.
-// A new need starts at the organization's own address.
-String address = request.getParameter("deliveryAddress");
-if (address == null) {
-    address = editing ? existing.getDeliveryLocation() : organization.getAddress();
-}
+String eventId = field(request, "eventId", need.getDisasterId());
+String category = field(request, "category", need.getCategory().getDisplayName());
+String title = field(request, "title", need.getTitle());
+String quantity = field(request, "quantity", editing ? Html.number(need.getRequiredQuantity()) : "");
+String unit = field(request, "unit", need.getUnit());
+String address = field(request, "deliveryAddress", need.getDeliveryLocation());
+String slots = field(request, "slots", upcomingTimes(need));
+String notes = field(request, "notes", need.getDescription());
+
+// Contributors have already pledged this much, so the quantity can't go lower
+double committed = need.getReceivedQuantity() + need.getPendingQuantity();
 %>
 
 <!doctype html>
@@ -99,8 +111,10 @@ if (address == null) {
                     </div>
                     <div class="field">
                         <label class="field__label" for="quantity">Required quantity</label>
-                        <input class="input" id="quantity" name="quantity" value="<%= Html.esc(quantity) %>" type="number" min="<%= Math.max(1L, (long) Math.ceil(committed)) %>" max="100000" step="1" required aria-describedby="quantity-hint">
-                        <p class="field__hint" id="quantity-hint" <%= committed == 0 ? "hidden" : "" %>><%= committed > 0 ? Html.number(committed) + " " + Html.esc(existing.getUnit()) + " are already received or pledged, so the quantity cannot go below " + Html.number(committed) + "." : "" %></p>
+                        <input class="input" id="quantity" name="quantity" value="<%= Html.esc(quantity) %>" type="number" min="<%= (int) Math.max(1, Math.ceil(committed)) %>" max="100000" step="1" required aria-describedby="quantity-hint">
+                        <% if (committed > 0) { %>
+                            <p class="field__hint" id="quantity-hint"><%= Html.number(committed) %> <%= Html.esc(need.getUnit()) %> are already received or pledged, so the quantity cannot go below this.</p>
+                        <% } %>
                     </div>
                     <div class="field">
                         <label class="field__label" for="unit">Unit</label>
@@ -114,6 +128,9 @@ if (address == null) {
                         <span class="field__label" id="slots-label">Available delivery times</span>
                         <div id="slot-picker" role="group" aria-labelledby="slots-label"></div>
                         <input type="hidden" id="slots" name="slots" value="<%= Html.esc(slots) %>">
+                        <% if (editing) { %>
+                            <p class="field__hint">Times that a contributor has already chosen stay, even if you remove them here.</p>
+                        <% } %>
                     </div>
                     <div class="field wide">
                         <label class="field__label" for="notes">Notes</label>
@@ -133,10 +150,10 @@ if (address == null) {
 
             <div class="form-done" id="need-saved" <%= saved ? "" : "hidden" %>>
                 <div class="form-done__box" id="need-saved-box" role="status" tabindex="-1" aria-labelledby="need-saved-title">
-                    <h2 class="form-done__title" id="need-saved-title"><%= updated ? "Changes saved" : "Need published" %></h2>
-                    <p class="form-done__text" id="need-saved-text"><%= Html.esc(request.getAttribute(updated ? "updatedNeed" : "publishedNeed")) %></p>
+                    <h2 class="form-done__title" id="need-saved-title"><%= editing ? "Changes saved" : "Need published" %></h2>
+                    <p class="form-done__text" id="need-saved-text"><%= Html.esc(request.getAttribute("savedMessage")) %></p>
                     <div class="form-done__actions" id="need-saved-actions">
-                        <% if (updated) { %>
+                        <% if (editing) { %>
                             <a class="btn btn--loud" href="dashboard">Back to my organization</a>
                             <a class="btn btn--ghost" href="home#needs">View on Home</a>
                             <a class="btn btn--ghost" href="publish?id=<%= existing.getId() %>">Keep editing</a>
