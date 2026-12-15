@@ -35,6 +35,10 @@
         <servlet-name>logout</servlet-name>
         <servlet-class>resqhub.controllers.LogoutServlet</servlet-class>
     </servlet>
+    <servlet>
+        <servlet-name>register</servlet-name>
+        <servlet-class>resqhub.controllers.RegisterServlet</servlet-class>
+    </servlet>
 
     <!-- URLs start with /resqhub/ because the app lives in the resqhub/ folder of the group's site -->
     <servlet-mapping>
@@ -61,4 +65,9 @@
         <servlet-name>logout</servlet-name>
         <url-pattern>/resqhub/logout</url-pattern>
     </servlet-mapping>
+    <servlet-mapping>
+        <servlet-name>register</servlet-name>
+        <url-pattern>/resqhub/register</url-pattern>
+    </servlet-mapping>
 </web-app>
+
