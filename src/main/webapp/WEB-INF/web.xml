@@ -69,5 +69,16 @@
         <servlet-name>register</servlet-name>
         <url-pattern>/resqhub/register</url-pattern>
     </servlet-mapping>
+
+    <!--
+      Opening /resqhub/ goes to the home servlet.
+      This list replaces Tomcat's default one for the whole group site, so the defaults stay listed for the coursework folders.
+    -->
+    <welcome-file-list>
+        <welcome-file>home</welcome-file>
+        <welcome-file>index.html</welcome-file>
+        <welcome-file>index.htm</welcome-file>
+        <welcome-file>index.jsp</welcome-file>
+    </welcome-file-list>
 </web-app>
 
