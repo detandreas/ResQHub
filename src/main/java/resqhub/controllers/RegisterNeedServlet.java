@@ -168,7 +168,7 @@ public class RegisterNeedServlet extends HttpServlet {
         } catch (SQLException e) {
             throw new ServletException(e);
         }
-        request.getRequestDispatcher("/resqhub/need-form.jsp").forward(request, response);
+        request.getRequestDispatcher("/resqhub/needForm.jsp").forward(request, response);
     }
 
     /** Creates a Need from the form fields. Throws an exception if a field is missing or invalid. */
