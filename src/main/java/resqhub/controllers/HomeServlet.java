@@ -25,6 +25,6 @@ public class HomeServlet extends HttpServlet {
         } catch (SQLException e) {
             throw new ServletException(e);
         }
-        request.getRequestDispatcher("/resqhub/index.jsp").forward(request, response);
+        request.getRequestDispatcher("/resqhub/home.jsp").forward(request, response);
     }
 }

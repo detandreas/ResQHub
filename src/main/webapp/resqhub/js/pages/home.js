@@ -1,4 +1,4 @@
-/* index.jsp: filters the needs on the page by search, category and disaster. */
+/* home.jsp: filters the needs on the page by search, category and disaster. */
 (function () {
   'use strict';
 

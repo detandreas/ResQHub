@@ -6,7 +6,7 @@
 <%@ page import="resqhub.models.Need" %>
 <%@ page import="resqhub.models.Organization" %>
 <%
-// The data comes from HomeServlet, so opening index.jsp directly goes there first
+// The data comes from HomeServlet, so opening home.jsp directly goes there first
 if (request.getAttribute("needs") == null) {
     response.sendRedirect("home");
     return;
