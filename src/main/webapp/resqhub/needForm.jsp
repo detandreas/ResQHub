@@ -32,7 +32,7 @@ String upcomingTimes(Need need) {
 }
 %>
 <%
-// The data comes from RegisterNeedServlet, so opening need-form.jsp directly goes there first
+// The data comes from RegisterNeedServlet, so opening needForm.jsp directly goes there first
 if (request.getAttribute("disasters") == null) {
     response.sendRedirect("publish");
     return;

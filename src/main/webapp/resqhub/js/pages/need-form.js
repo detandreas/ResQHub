@@ -1,4 +1,4 @@
-/* need-form.jsp: puts the delivery times chosen in the picker into the form before it is sent. */
+/* needForm.jsp: puts the delivery times chosen in the picker into the form before it is sent. */
 (function () {
   'use strict';
 
