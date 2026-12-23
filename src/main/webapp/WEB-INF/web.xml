@@ -88,5 +88,19 @@
         <welcome-file>index.htm</welcome-file>
         <welcome-file>index.jsp</welcome-file>
     </welcome-file-list>
+
+    <!--
+      A JSP's errorPage covers only errors inside that JSP; this covers database errors thrown by the servlets.
+      It is limited to SQLException because this file applies to the whole group site, coursework included.
+    -->
+    <error-page>
+        <exception-type>java.sql.SQLException</exception-type>
+        <location>/resqhub/error.jsp</location>
+    </error-page>
+    <!-- Pages that don't exist. This also applies to missing coursework pages. -->
+    <error-page>
+        <error-code>404</error-code>
+        <location>/resqhub/error.jsp</location>
+    </error-page>
 </web-app>
 

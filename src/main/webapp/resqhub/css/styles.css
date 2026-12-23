@@ -470,6 +470,15 @@ body[data-role="hub"] .citizen-only { display: none; }
   margin-top: 24px;
 }
 
+/* Error page: the message sits in the middle of the page */
+.error-page {
+  display: grid;
+  place-content: center;
+  text-align: center;
+}
+
+.error-page .intro__actions { justify-content: center; }
+
 /* ---------- 9. Photo surfaces ---------- */
 /* .on-photo puts light text over a photo; the ::after scrim keeps it readable */
 .on-photo {
