@@ -69,7 +69,7 @@ public class DisasterDAO {
                         "GROUP BY need_id " +
                     ") p ON p.need_id = n.id " +
                     "GROUP BY d.id " +
-                    "ORDER BY d.title";
+                    "ORDER BY d.date DESC";
         List<Disaster> disasters = new ArrayList<>();
 
         try (Connection con = DB.getConnection();
