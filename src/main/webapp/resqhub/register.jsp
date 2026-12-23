@@ -1,4 +1,5 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ page errorPage="error.jsp" %>
 <%@ page import="resqhub.controllers.Html" %>
 <%
 // If the form comes back with an error, the fields keep what the user typed (except the password)
