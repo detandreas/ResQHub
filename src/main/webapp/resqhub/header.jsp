@@ -20,6 +20,7 @@
                 <% if (user != null && user.isOrganizationRepresentative()) { %>
                 <a class="hub-only" href="<%= response.encodeURL("dashboard") %>" ${param.active == 'dashboard' ? 'aria-current="page"' : ''}>My organization</a>
                 <% } %>
+                <a href="<%= response.encodeURL("disasters") %>" ${param.active == 'disasters' ? 'aria-current="page"' : ''}>Disasters</a>
             </nav>
             <div class="account">
                 <% if (user == null) { %>
