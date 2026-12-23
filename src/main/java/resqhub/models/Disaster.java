@@ -13,6 +13,10 @@ public class Disaster {
     private String city;
     private String country;
     private String description;
+    // Read-Only counts, filled in by DisasterDAO
+    private int publishedRequestCount;
+    private int openNeedCount;
+    private int organizationCount;
 
     /** Creates a new Disaster that is not yet stored in the DB, reported now. */
     public Disaster(String title, DisasterType type, double latitude, double longitude,
@@ -45,6 +49,9 @@ public class Disaster {
     public String getCity() { return city; }
     public String getCountry() { return country; }
     public String getDescription() { return description; }
+    public int getPublishedRequestCount() { return publishedRequestCount; }
+    public int getOpenNeedCount() { return openNeedCount; }
+    public int getOrganizationCount() { return organizationCount; }
 
     // --- setters ---
     public void setId(Integer id) { this.id = id; }
@@ -56,5 +63,9 @@ public class Disaster {
     public void setCity(String city) { this.city = city; }
     public void setCountry(String country) { this.country = country; }
     public void setDescription(String description) { this.description = description; }
+    // used by DisasterDAO
+    public void setPublishedRequestCount(int publishedRequestCount) { this.publishedRequestCount = publishedRequestCount; }
+    public void setOpenNeedCount(int openNeedCount) { this.openNeedCount = openNeedCount; }
+    public void setOrganizationCount(int organizationCount) { this.organizationCount = organizationCount; }
 }
 
