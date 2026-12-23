@@ -4,6 +4,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -50,6 +51,40 @@ public class DisasterDAO {
             }
         }
 
+        return disasters;
+    }
+
+    public List<Disaster> findAllWithCounts() throws SQLException {
+
+        String sql = "SELECT d.*, " +
+                        "COUNT(DISTINCT n.organization_id) AS organizations, " +
+                        "COUNT(n.id) AS published_requests, " +
+                        "COUNT(CASE WHEN n.quantity > COALESCE(p.pledged, 0) THEN 1 END) AS open_needs " +
+                    "FROM disaster as d " +
+                    "LEFT JOIN need n ON n.disaster_id = d.id " +
+                    "LEFT JOIN ( " +
+                        "SELECT need_id, SUM(quantity) AS pledged " +
+                        "FROM pledge " +
+                        "WHERE status IN ('received', 'pending') " +
+                        "GROUP BY need_id " +
+                    ") p ON p.need_id = n.id " +
+                    "GROUP BY d.id " +
+                    "ORDER BY d.title";
+        List<Disaster> disasters = new ArrayList<>();
+
+        try (Connection con = DB.getConnection();
+            Statement stmt = con.createStatement()) {
+
+            try (ResultSet rs = stmt.executeQuery(sql)) {
+                while (rs.next()) {
+                    Disaster d = mapDisaster(rs);
+                    d.setOrganizationCount(rs.getInt("organizations"));
+                    d.setPublishedRequestCount(rs.getInt("published_requests"));
+                    d.setOpenNeedCount(rs.getInt("open_needs"));
+                    disasters.add(d);
+                }
+            }
+        }
         return disasters;
     }
 
