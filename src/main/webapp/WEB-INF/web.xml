@@ -43,6 +43,10 @@
         <servlet-name>disasters</servlet-name>
         <servlet-class>resqhub.controllers.DisasterServlet</servlet-class>
     </servlet>
+    <servlet>
+        <servlet-name>disaster</servlet-name>
+        <servlet-class>resqhub.controllers.DisasterDetailsServlet</servlet-class>
+    </servlet>
 
     <!-- URLs start with /resqhub/ because the app lives in the resqhub/ folder of the group's site -->
     <servlet-mapping>
@@ -76,6 +80,10 @@
     <servlet-mapping>
         <servlet-name>disasters</servlet-name>
         <url-pattern>/resqhub/disasters</url-pattern>
+    </servlet-mapping>
+    <servlet-mapping>
+        <servlet-name>disaster</servlet-name>
+        <url-pattern>/resqhub/disaster</url-pattern>
     </servlet-mapping>
 
     <!--
