@@ -15,8 +15,8 @@ public class DisasterDAO {
 
     public List<Disaster> findAll() throws SQLException {
 
-        List<Disaster> disasters = new ArrayList<>();
         String sql = "SELECT * FROM disaster ORDER BY title";
+        List<Disaster> disasters = new ArrayList<>();
 
         try (Connection con = DB.getConnection();
              PreparedStatement stmt = con.prepareStatement(sql);
@@ -30,14 +30,30 @@ public class DisasterDAO {
         return disasters;
     }
 
+    public Disaster findById(int id) throws SQLException {
+
+        String sql = "SELECT * FROM disaster WHERE id=?";
+
+        try (Connection con = DB.getConnection();
+            PreparedStatement stmt = con.prepareStatement(sql)) {
+            stmt.setInt(1, id);
+
+            ResultSet rs = stmt.executeQuery();
+            if (rs.next()) {
+                return mapDisaster(rs);
+            }
+        }
+        return null;
+    }
+
     /** The disasters an organization takes part in, so the ones it can publish needs for. */
     public List<Disaster> findByOrganization(int organizationId) throws SQLException {
 
-        List<Disaster> disasters = new ArrayList<>();
         String sql = "SELECT d.* FROM disaster d"
             + " JOIN organization_disaster od ON od.disaster_id = d.id"
             + " WHERE od.organization_id = ?"
             + " ORDER BY d.title";
+        List<Disaster> disasters = new ArrayList<>();
 
         try (Connection con = DB.getConnection();
              PreparedStatement stmt = con.prepareStatement(sql)) {

@@ -8,6 +8,28 @@ import java.util.List;
 
 public class OrganizationDAO {
 
+    public List<Organization> findByDisasterId(int id) throws SQLException {
+
+        String sql = "SELECT DISTINCT o.* " +
+                    "FROM organization o " +
+                    "JOIN need n on n.organization_id = o.id " +
+                    "WHERE n.disaster_id=? " +
+                    "ORDER BY o.name";
+        List<Organization> organizations = new ArrayList<>();
+
+        try (Connection con = DB.getConnection();
+            PreparedStatement stmt = con.prepareStatement(sql)) {
+            stmt.setInt(1, id);
+
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    organizations.add(mapOrganization(rs));
+                }
+            }
+        }
+        return organizations;
+    }
+
     public Organization findById(int id) throws SQLException {
 
         String sql = "SELECT * FROM organization WHERE id = ?";
