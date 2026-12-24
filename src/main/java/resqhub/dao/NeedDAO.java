@@ -44,7 +44,6 @@ public class NeedDAO {
                 needs.add(mapNeed(rs));
             }
         }
-
         return needs;
     }
 
@@ -64,7 +63,26 @@ public class NeedDAO {
                 }
             }
         }
+        return needs;
+    }
 
+    public List<Need> findByDisasterId(int id) throws SQLException {
+
+        String sql = SELECT_NEEDS +
+                    " WHERE n.disaster_id=?" +
+                    NEWEST_FIRST;
+        List<Need> needs = new ArrayList<>();
+
+        try (Connection con = DB.getConnection();
+            PreparedStatement stmt = con.prepareStatement(sql)) {
+            stmt.setInt(1, id);
+
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    needs.add(mapNeed(rs));
+                }
+            }
+        }
         return needs;
     }
 
