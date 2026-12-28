@@ -83,6 +83,34 @@ public class Need {
         return getRemainingQuantity() == 0 ? "pledged" : "available";
     }
 
+    /**
+     * Checks if this saved need can be changed to the edited one.
+     * Contributors may have already pledged against it, so some fields can't change any more.
+     * Throws an exception with a message for the user if the edit is not allowed.
+     */
+    public void checkEditAllowed(Need edited) {
+        double committed = receivedQuantity + pendingQuantity;
+
+        if (edited.requiredQuantity < committed) {
+            throw new IllegalArgumentException("Required quantity cannot go below "
+                + (long) Math.ceil(committed) + ", the amount already received or pledged.");
+        }
+
+        boolean sameKind = title.equals(edited.title)
+            && unit.equals(edited.unit)
+            && category == edited.category
+            && disasterId.equals(edited.disasterId);
+        if (committed > 0 && !sameKind) {
+            throw new IllegalArgumentException(
+                "Title, disaster event, category and unit cannot change while aid is received or pledged.");
+        }
+
+        if (pendingQuantity > 0 && !deliveryLocation.equals(edited.deliveryLocation)) {
+            throw new IllegalArgumentException(
+                "Delivery / meeting point cannot change while offers are pending.");
+        }
+    }
+
     // --- setters ---
     public void setId(Integer id) { this.id = id; }
     public void setTitle(String title) { this.title = title; }

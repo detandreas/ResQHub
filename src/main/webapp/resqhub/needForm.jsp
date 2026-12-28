@@ -42,6 +42,8 @@ List<Disaster> disasters = (List<Disaster>) request.getAttribute("disasters");
 Organization organization = (Organization) request.getAttribute("organization");
 boolean saved = request.getAttribute("savedMessage") != null;
 boolean notFound = request.getAttribute("notFound") != null;
+// Without a disaster event there is nothing to publish a need for
+boolean noDisasters = disasters.isEmpty() && !notFound && !saved;
 
 // Editing fills the form with the need; a new need starts empty, at the organization's own address
 Need existing = (Need) request.getAttribute("existingNeed");
@@ -87,7 +89,7 @@ double committed = need.getReceivedQuantity() + need.getPendingQuantity();
             <h1 class="intro__title" id="form-title"><%= editing ? "Edit relief need" : "Publish a relief need" %></h1>
         </section>
 
-        <section class="panel panel--form" id="need-panel" aria-labelledby="form-title" <%= notFound ? "hidden" : "" %>>
+        <section class="panel panel--form" id="need-panel" aria-labelledby="form-title" <%= notFound || noDisasters ? "hidden" : "" %>>
             <form class="form" id="need-form" method="post" action="publish" <%= saved ? "inert" : "" %>>
                 <% if (editing) { %><input type="hidden" name="id" value="<%= existing.getId() %>"><% } %>
                 <div class="formgrid">
@@ -109,6 +111,9 @@ double committed = need.getReceivedQuantity() + need.getPendingQuantity();
                     <div class="field wide">
                         <label class="field__label" for="title">Need title</label>
                         <input class="input" id="title" name="title" value="<%= Html.esc(title) %>" required maxlength="80" placeholder="e.g. Blankets">
+                        <% if (committed > 0) { %>
+                            <p class="field__hint">Title, disaster event, category and unit cannot change while aid is received or pledged.</p>
+                        <% } %>
                     </div>
                     <div class="field">
                         <label class="field__label" for="quantity">Required quantity</label>
@@ -173,6 +178,16 @@ double committed = need.getReceivedQuantity() + need.getPendingQuantity();
                 <a class="btn" href="dashboard">Back to my organization</a>
             </div>
         </section>
+
+        <% if (noDisasters) { %>
+            <section class="section">
+                <div class="empty">
+                    <p class="empty__title">No disaster events yet.</p>
+                    <p>Your organization is not linked to a disaster event, so it cannot publish needs.</p>
+                    <a class="btn" href="dashboard">Back to my organization</a>
+                </div>
+            </section>
+        <% } %>
     </main>
 
     <%@ include file="footer.jsp" %>

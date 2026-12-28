@@ -1,0 +1,240 @@
+diff --git a/src/main/java/resqhub/controllers/RegisterNeedServlet.java b/src/main/java/resqhub/controllers/RegisterNeedServlet.java
+index 7f139a8..00189cc 100644
+--- a/src/main/java/resqhub/controllers/RegisterNeedServlet.java
++++ b/src/main/java/resqhub/controllers/RegisterNeedServlet.java
+@@ -5,8 +5,10 @@ import java.sql.SQLException;
+ import java.time.LocalDateTime;
+ import java.time.format.DateTimeParseException;
+ import java.util.ArrayList;
++import java.util.HashSet;
+ import java.util.List;
+ import java.util.Locale;
++import java.util.Set;
+ 
+ import javax.servlet.ServletException;
+ import javax.servlet.http.HttpServlet;
+@@ -81,7 +83,6 @@ public class RegisterNeedServlet extends HttpServlet {
+                 message = "“" + need.getTitle() + "” (" + Html.number(need.getRequiredQuantity())
+                     + " " + need.getUnit() + ") is now live.";
+             } else {
+-                checkEditAllowed(existing, need);
+                 need.setId(existing.getId());
+                 new NeedDAO().update(need);
+                 message = "“" + need.getTitle() + "” has been updated.";
+@@ -93,6 +94,8 @@ public class RegisterNeedServlet extends HttpServlet {
+             response.sendRedirect(formUrl);
+ 
+         } catch (IllegalArgumentException e) {
++            // Load the need again: an offer may have arrived since the form was opened
++            request.setAttribute("existingNeed", findExistingNeed(request, user));
+             request.setAttribute("error", e.getMessage());
+             showForm(request, response, user);
+ 
+@@ -128,30 +131,6 @@ public class RegisterNeedServlet extends HttpServlet {
+         throw new IllegalArgumentException("Select a valid disaster event for your organization.");
+     }
+ 
+-    /** Contributors have already pledged against the need, so some fields can't change any more. */
+-    private void checkEditAllowed(Need existing, Need edited) {
+-        double pending = existing.getPendingQuantity();
+-        double committed = existing.getReceivedQuantity() + pending;
+-
+-        if (edited.getRequiredQuantity() < committed) {
+-            throw new IllegalArgumentException("Required quantity cannot go below "
+-                + Html.number(committed) + ", the amount already received or pledged.");
+-        }
+-
+-        boolean sameKind = existing.getUnit().equals(edited.getUnit())
+-            && existing.getCategory() == edited.getCategory()
+-            && existing.getDisasterId().equals(edited.getDisasterId());
+-        if (committed > 0 && !sameKind) {
+-            throw new IllegalArgumentException(
+-                "Disaster event, category and unit cannot change while aid is received or pledged.");
+-        }
+-
+-        if (pending > 0 && !existing.getDeliveryLocation().equals(edited.getDeliveryLocation())) {
+-            throw new IllegalArgumentException(
+-                "Delivery / meeting point cannot change while offers are pending.");
+-        }
+-    }
+-
+     private void showNotFound(HttpServletRequest request, HttpServletResponse response, User user)
+             throws ServletException, IOException {
+         request.setAttribute("notFound", true);
+@@ -212,6 +191,7 @@ public class RegisterNeedServlet extends HttpServlet {
+             throw new IllegalArgumentException("Select at least one delivery time.");
+         }
+         List<TimeSlot> slots = new ArrayList<>();
++        Set<LocalDateTime> added = new HashSet<>();
+         for (String time : value.split(",", -1)) { // -1 keeps empty parts, so they are rejected below
+             LocalDateTime dateTime;
+             try {
+@@ -222,7 +202,9 @@ public class RegisterNeedServlet extends HttpServlet {
+             if (!dateTime.isAfter(LocalDateTime.now())) {
+                 throw new IllegalArgumentException("Delivery times must be in the future.");
+             }
+-            slots.add(new TimeSlot(dateTime, null));
++            if (added.add(dateTime)) { // false if the same time was sent twice
++                slots.add(new TimeSlot(dateTime, null));
++            }
+         }
+         return slots;
+     }
+diff --git a/src/main/java/resqhub/dao/NeedDAO.java b/src/main/java/resqhub/dao/NeedDAO.java
+index f54a59f..bae4019 100644
+--- a/src/main/java/resqhub/dao/NeedDAO.java
++++ b/src/main/java/resqhub/dao/NeedDAO.java
+@@ -89,10 +89,16 @@ public class NeedDAO {
+     /** A need of the given organization with its delivery times, or null if there is none. */
+     public Need findOwned(int id, int organizationId) throws SQLException {
+ 
++        try (Connection con = DB.getConnection()) {
++            return findOwned(con, id, organizationId);
++        }
++    }
++
++    private Need findOwned(Connection con, int id, int organizationId) throws SQLException {
++
+         String sql = SELECT_NEEDS + " WHERE n.id = ? AND n.organization_id = ?" + NEWEST_FIRST;
+ 
+-        try (Connection con = DB.getConnection();
+-             PreparedStatement stmt = con.prepareStatement(sql)) {
++        try (PreparedStatement stmt = con.prepareStatement(sql)) {
+ 
+             stmt.setInt(1, id);
+             stmt.setInt(2, organizationId);
+@@ -131,6 +137,7 @@ public class NeedDAO {
+      * Saves an edited need and its new delivery times together.
+      * Upcoming times that contributors have not chosen are replaced by the new ones;
+      * times that already have an offer are kept.
++     * Throws IllegalArgumentException if the offers so far don't allow the edit.
+      */
+     public void update(Need need) throws SQLException {
+ 
+@@ -139,17 +146,37 @@ public class NeedDAO {
+             con.setAutoCommit(false);
+ 
+             try {
++                // Offers must lock the same row before they are saved, so none can arrive
++                // between the check and the update
++                lockNeed(con, need.getId());
++                Need saved = findOwned(con, need.getId(), need.getOrgId());
++                if (saved == null) {
++                    throw new SQLException("Need " + need.getId() + " does not exist any more");
++                }
++                saved.checkEditAllowed(need);
++
+                 updateNeed(con, need);
+                 deleteFreeTimeSlots(con, need.getId());
+                 insertTimeSlots(con, need.getId(), newTimeSlots(con, need));
+                 con.commit();
+-            } catch (SQLException e) {
++            } catch (SQLException | IllegalArgumentException e) {
+                 con.rollback();
+                 throw e;
+             }
+         }
+     }
+ 
++    /** Makes other transactions that lock this need wait until the current one ends. */
++    private void lockNeed(Connection con, int needId) throws SQLException {
++
++        String sql = "SELECT id FROM need WHERE id = ? FOR UPDATE";
++
++        try (PreparedStatement stmt = con.prepareStatement(sql)) {
++            stmt.setInt(1, needId);
++            stmt.executeQuery();
++        }
++    }
++
+     private void updateNeed(Connection con, Need need) throws SQLException {
+ 
+         String sql = "UPDATE need"
+diff --git a/src/main/java/resqhub/models/Need.java b/src/main/java/resqhub/models/Need.java
+index 31d27da..dc55ad3 100644
+--- a/src/main/java/resqhub/models/Need.java
++++ b/src/main/java/resqhub/models/Need.java
+@@ -83,6 +83,34 @@ public class Need {
+         return getRemainingQuantity() == 0 ? "pledged" : "available";
+     }
+ 
++    /**
++     * Checks if this saved need can be changed to the edited one.
++     * Contributors may have already pledged against it, so some fields can't change any more.
++     * Throws an exception with a message for the user if the edit is not allowed.
++     */
++    public void checkEditAllowed(Need edited) {
++        double committed = receivedQuantity + pendingQuantity;
++
++        if (edited.requiredQuantity < committed) {
++            throw new IllegalArgumentException("Required quantity cannot go below "
++                + (long) Math.ceil(committed) + ", the amount already received or pledged.");
++        }
++
++        boolean sameKind = title.equals(edited.title)
++            && unit.equals(edited.unit)
++            && category == edited.category
++            && disasterId.equals(edited.disasterId);
++        if (committed > 0 && !sameKind) {
++            throw new IllegalArgumentException(
++                "Title, disaster event, category and unit cannot change while aid is received or pledged.");
++        }
++
++        if (pendingQuantity > 0 && !deliveryLocation.equals(edited.deliveryLocation)) {
++            throw new IllegalArgumentException(
++                "Delivery / meeting point cannot change while offers are pending.");
++        }
++    }
++
+     // --- setters ---
+     public void setId(Integer id) { this.id = id; }
+     public void setTitle(String title) { this.title = title; }
+diff --git a/src/main/webapp/resqhub/needForm.jsp b/src/main/webapp/resqhub/needForm.jsp
+index d3febf4..9fcea08 100644
+--- a/src/main/webapp/resqhub/needForm.jsp
++++ b/src/main/webapp/resqhub/needForm.jsp
+@@ -42,6 +42,8 @@ List<Disaster> disasters = (List<Disaster>) request.getAttribute("disasters");
+ Organization organization = (Organization) request.getAttribute("organization");
+ boolean saved = request.getAttribute("savedMessage") != null;
+ boolean notFound = request.getAttribute("notFound") != null;
++// Without a disaster event there is nothing to publish a need for
++boolean noDisasters = disasters.isEmpty() && !notFound && !saved;
+ 
+ // Editing fills the form with the need; a new need starts empty, at the organization's own address
+ Need existing = (Need) request.getAttribute("existingNeed");
+@@ -87,7 +89,7 @@ double committed = need.getReceivedQuantity() + need.getPendingQuantity();
+             <h1 class="intro__title" id="form-title"><%= editing ? "Edit relief need" : "Publish a relief need" %></h1>
+         </section>
+ 
+-        <section class="panel panel--form" id="need-panel" aria-labelledby="form-title" <%= notFound ? "hidden" : "" %>>
++        <section class="panel panel--form" id="need-panel" aria-labelledby="form-title" <%= notFound || noDisasters ? "hidden" : "" %>>
+             <form class="form" id="need-form" method="post" action="publish" <%= saved ? "inert" : "" %>>
+                 <% if (editing) { %><input type="hidden" name="id" value="<%= existing.getId() %>"><% } %>
+                 <div class="formgrid">
+@@ -109,6 +111,9 @@ double committed = need.getReceivedQuantity() + need.getPendingQuantity();
+                     <div class="field wide">
+                         <label class="field__label" for="title">Need title</label>
+                         <input class="input" id="title" name="title" value="<%= Html.esc(title) %>" required maxlength="80" placeholder="e.g. Blankets">
++                        <% if (committed > 0) { %>
++                            <p class="field__hint">Title, disaster event, category and unit cannot change while aid is received or pledged.</p>
++                        <% } %>
+                     </div>
+                     <div class="field">
+                         <label class="field__label" for="quantity">Required quantity</label>
+@@ -173,6 +178,16 @@ double committed = need.getReceivedQuantity() + need.getPendingQuantity();
+                 <a class="btn" href="dashboard">Back to my organization</a>
+             </div>
+         </section>
++
++        <% if (noDisasters) { %>
++            <section class="section">
++                <div class="empty">
++                    <p class="empty__title">No disaster events yet.</p>
++                    <p>Your organization is not linked to a disaster event, so it cannot publish needs.</p>
++                    <a class="btn" href="dashboard">Back to my organization</a>
++                </div>
++            </section>
++        <% } %>
+     </main>
+ 
+     <%@ include file="footer.jsp" %>
