@@ -6,12 +6,15 @@
 <%@ page import="resqhub.models.DisasterType" %>
 <%@ page import="resqhub.models.Need" %>
 <%@ page import="resqhub.models.Organization" %>
+<%@ page import="resqhub.models.User" %>
 <%
 // The data comes from HomeServlet, so opening home.jsp directly goes there first
 if (request.getAttribute("needs") == null) {
     response.sendRedirect("home");
     return;
 }
+User user = (User) session.getAttribute("authenticated_user");
+boolean canOffer = user == null || "contributor".equals(user.getRole());
 List<Need> needs = (List<Need>) request.getAttribute("needs");
 List<Disaster> disasters = (List<Disaster>) request.getAttribute("disasters");
 List<Organization> organizations = (List<Organization>) request.getAttribute("organizations");
@@ -100,6 +103,11 @@ List<Organization> organizations = (List<Organization>) request.getAttribute("or
                             <p class="card__sub"><%= Html.esc(need.getOrganizationName()) %><br><%= Html.esc(need.getDisasterTitle()) %></p>
                             <div class="qty"><strong><%= Html.number(need.getRequiredQuantity()) %><small><%= Html.esc(need.getUnit()) %></small></strong></div>
                             <p class="card__meta">Requested quantity · <%= Html.esc(need.getDeliveryLocation()) %></p>
+                            <% if (canOffer && need.getRemainingQuantity() >= 1) { %>
+                                <div class="actions">
+                                    <a class="btn btn--loud btn--sm" href="<%= response.encodeURL("offer?need=" + need.getId()) %>">Offer help <span class="arrow" aria-hidden="true">→</span></a>
+                                </div>
+                            <% } %>
                         </div>
                     </article>
                 <% } %>

@@ -102,8 +102,10 @@ public class RegisterServlet extends HttpServlet {
         request.getSession().invalidate();
         request.getSession().setAttribute("authenticated_user", user);
 
-        String page = user.isOrganizationRepresentative() ? "dashboard" : "home";
-        response.sendRedirect(request.getContextPath() + "/resqhub/" + page);
+        Integer offerNeed = OfferServlet.positiveId(request.getParameter("offerNeed"));
+        String page = user.isOrganizationRepresentative() ? "dashboard"
+            : offerNeed != null && "contributor".equals(user.getRole()) ? "offer?need=" + offerNeed : "home";
+        response.sendRedirect(response.encodeRedirectURL(request.getContextPath() + "/resqhub/" + page));
     }
 
     /** Shows the form again with an error; the fields keep what the user typed. */
