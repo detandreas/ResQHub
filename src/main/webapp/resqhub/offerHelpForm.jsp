@@ -88,6 +88,7 @@ String disasterUrl = response.encodeURL("disaster?id=" + need.getDisasterId());
                                value="<%= field(request, "quantity", "1") %>" aria-describedby="qty-hint" <%= disabled %>>
                         <p class="field__hint" id="qty-hint"><%= max >= 1 ? "You can pledge up to " + max + " " + unit + "." : "This need has no available whole units." %></p>
                     </div>
+                    <p class="field__hint">You can edit your contact details for this offer. Your account details will not change.</p>
                     <div class="field">
                         <label class="field__label" for="name">Full name</label>
                         <input class="input" id="name" name="name" required maxlength="200" autocomplete="name"
@@ -161,7 +162,7 @@ String disasterUrl = response.encodeURL("disaster?id=" + need.getDisasterId());
                     <ol class="steps">
                         <li class="steps__item is-done"><strong>Pledge recorded.</strong> We saved it under <%= Html.esc(pledge.getContributorEmail()) %>.</li>
                         <li class="steps__item is-next"><strong>Bring it over.</strong> <%= when %>, at <%= Html.esc(need.getDeliveryLocation()) %>.</li>
-                        <li class="steps__item"><strong>Receipt confirmed.</strong> <%= Html.esc(need.getOrganizationName()) %> marks it as received once it arrives and updates the need.</li>
+                        <li class="steps__item"><strong>Receipt confirmation.</strong> <%= Html.esc(need.getOrganizationName()) %> will confirm receipt once your contribution has been delivered.</li>
                     </ol>
                     <div class="form-done__actions pledge-done__actions">
                         <a class="btn btn--loud" href="<%= homeUrl %>">Explore more needs</a>
