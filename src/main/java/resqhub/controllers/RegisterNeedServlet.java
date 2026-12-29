@@ -5,8 +5,10 @@ import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 import javax.servlet.ServletException;
 import javax.servlet.http.HttpServlet;
@@ -81,7 +83,6 @@ public class RegisterNeedServlet extends HttpServlet {
                 message = "“" + need.getTitle() + "” (" + Html.number(need.getRequiredQuantity())
                     + " " + need.getUnit() + ") is now live.";
             } else {
-                checkEditAllowed(existing, need);
                 need.setId(existing.getId());
                 new NeedDAO().update(need);
                 message = "“" + need.getTitle() + "” has been updated.";
@@ -93,6 +94,8 @@ public class RegisterNeedServlet extends HttpServlet {
             response.sendRedirect(formUrl);
 
         } catch (IllegalArgumentException e) {
+            // Load the need again: an offer may have arrived since the form was opened
+            request.setAttribute("existingNeed", findExistingNeed(request, user));
             request.setAttribute("error", e.getMessage());
             showForm(request, response, user);
 
@@ -126,30 +129,6 @@ public class RegisterNeedServlet extends HttpServlet {
             }
         }
         throw new IllegalArgumentException("Select a valid disaster event for your organization.");
-    }
-
-    /** Contributors have already pledged against the need, so some fields can't change any more. */
-    private void checkEditAllowed(Need existing, Need edited) {
-        double pending = existing.getPendingQuantity();
-        double committed = existing.getReceivedQuantity() + pending;
-
-        if (edited.getRequiredQuantity() < committed) {
-            throw new IllegalArgumentException("Required quantity cannot go below "
-                + Html.number(committed) + ", the amount already received or pledged.");
-        }
-
-        boolean sameKind = existing.getUnit().equals(edited.getUnit())
-            && existing.getCategory() == edited.getCategory()
-            && existing.getDisasterId().equals(edited.getDisasterId());
-        if (committed > 0 && !sameKind) {
-            throw new IllegalArgumentException(
-                "Disaster event, category and unit cannot change while aid is received or pledged.");
-        }
-
-        if (pending > 0 && !existing.getDeliveryLocation().equals(edited.getDeliveryLocation())) {
-            throw new IllegalArgumentException(
-                "Delivery / meeting point cannot change while offers are pending.");
-        }
     }
 
     private void showNotFound(HttpServletRequest request, HttpServletResponse response, User user)
@@ -212,6 +191,7 @@ public class RegisterNeedServlet extends HttpServlet {
             throw new IllegalArgumentException("Select at least one delivery time.");
         }
         List<TimeSlot> slots = new ArrayList<>();
+        Set<LocalDateTime> added = new HashSet<>();
         for (String time : value.split(",", -1)) { // -1 keeps empty parts, so they are rejected below
             LocalDateTime dateTime;
             try {
@@ -222,7 +202,9 @@ public class RegisterNeedServlet extends HttpServlet {
             if (!dateTime.isAfter(LocalDateTime.now())) {
                 throw new IllegalArgumentException("Delivery times must be in the future.");
             }
-            slots.add(new TimeSlot(dateTime, null));
+            if (added.add(dateTime)) { // false if the same time was sent twice
+                slots.add(new TimeSlot(dateTime, null));
+            }
         }
         return slots;
     }

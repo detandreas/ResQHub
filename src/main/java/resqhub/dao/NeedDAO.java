@@ -89,10 +89,16 @@ public class NeedDAO {
     /** A need of the given organization with its delivery times, or null if there is none. */
     public Need findOwned(int id, int organizationId) throws SQLException {
 
+        try (Connection con = DB.getConnection()) {
+            return findOwned(con, id, organizationId);
+        }
+    }
+
+    private Need findOwned(Connection con, int id, int organizationId) throws SQLException {
+
         String sql = SELECT_NEEDS + " WHERE n.id = ? AND n.organization_id = ?" + NEWEST_FIRST;
 
-        try (Connection con = DB.getConnection();
-             PreparedStatement stmt = con.prepareStatement(sql)) {
+        try (PreparedStatement stmt = con.prepareStatement(sql)) {
 
             stmt.setInt(1, id);
             stmt.setInt(2, organizationId);
@@ -131,6 +137,7 @@ public class NeedDAO {
      * Saves an edited need and its new delivery times together.
      * Upcoming times that contributors have not chosen are replaced by the new ones;
      * times that already have an offer are kept.
+     * Throws IllegalArgumentException if the offers so far don't allow the edit.
      */
     public void update(Need need) throws SQLException {
 
@@ -139,14 +146,34 @@ public class NeedDAO {
             con.setAutoCommit(false);
 
             try {
+                // Offers must lock the same row before they are saved, so none can arrive
+                // between the check and the update
+                lockNeed(con, need.getId());
+                Need saved = findOwned(con, need.getId(), need.getOrgId());
+                if (saved == null) {
+                    throw new SQLException("Need " + need.getId() + " does not exist any more");
+                }
+                saved.checkEditAllowed(need);
+
                 updateNeed(con, need);
                 deleteFreeTimeSlots(con, need.getId());
                 insertTimeSlots(con, need.getId(), newTimeSlots(con, need));
                 con.commit();
-            } catch (SQLException e) {
+            } catch (SQLException | IllegalArgumentException e) {
                 con.rollback();
                 throw e;
             }
+        }
+    }
+
+    /** Makes other transactions that lock this need wait until the current one ends. */
+    private void lockNeed(Connection con, int needId) throws SQLException {
+
+        String sql = "SELECT id FROM need WHERE id = ? FOR UPDATE";
+
+        try (PreparedStatement stmt = con.prepareStatement(sql)) {
+            stmt.setInt(1, needId);
+            stmt.executeQuery();
         }
     }
 
