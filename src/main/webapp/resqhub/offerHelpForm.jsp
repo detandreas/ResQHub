@@ -1,8 +1,8 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ page errorPage="error.jsp" %>
 <%@ page import="java.util.List,java.time.format.DateTimeFormatter,java.util.Locale" %>
-<%@ page import="resqhub.controllers.Html,resqhub.controllers.OfferServlet" %>
-<%@ page import="resqhub.models.Need,resqhub.models.Pledge,resqhub.models.TimeSlot,resqhub.models.User,resqhub.models.DisasterType" %>
+<%@ page import="resqhub.controllers.Html" %>
+<%@ page import="resqhub.models.Need,resqhub.models.Pledge,resqhub.models.Receipt,resqhub.models.TimeSlot,resqhub.models.User,resqhub.models.DisasterType" %>
 <%!
 private String field(javax.servlet.http.HttpServletRequest request, String name, String fallback) {
     String value = request.getParameter(name);
@@ -10,8 +10,8 @@ private String field(javax.servlet.http.HttpServletRequest request, String name,
 }
 %>
 <%
-OfferServlet.Receipt receipt = (OfferServlet.Receipt) request.getAttribute("receipt");
-Need need = receipt == null ? (Need) request.getAttribute("need") : receipt.need;
+Receipt receipt = (Receipt) request.getAttribute("receipt");
+Need need = receipt == null ? (Need) request.getAttribute("need") : receipt.getNeed();
 if (need == null) {
     response.sendRedirect(response.encodeRedirectURL("home"));
     return;
@@ -132,9 +132,9 @@ String disasterUrl = response.encodeURL("disaster?id=" + need.getDisasterId());
             </section>
         </div>
     <% } else {
-        Pledge pledge = receipt.pledge;
+        Pledge pledge = receipt.getPledge();
         String amount = Html.number(pledge.getQuantity()) + " " + unit;
-        String when = receipt.deliveryTime.format(slotFormat);
+        String when = receipt.getDeliveryTime().format(slotFormat);
     %>
         <section class="pledge-done" aria-labelledby="offer-success-title">
             <div class="pledge-done__card" role="status">

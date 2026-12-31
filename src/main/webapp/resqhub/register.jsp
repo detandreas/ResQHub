@@ -1,10 +1,10 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ page errorPage="error.jsp" %>
 <%@ page import="resqhub.controllers.Html" %>
-<%@ page import="resqhub.controllers.OfferServlet" %>
+<%@ page import="resqhub.controllers.Form" %>
 <%
 // If the form comes back with an error, the fields keep what the user typed (except the password)
-Integer offerNeed = OfferServlet.positiveId(request.getParameter("offerNeed"));
+Integer offerNeed = Form.positiveInt(request.getParameter("offerNeed"));
 boolean isHub = "hub".equals(request.getParameter("role"));
 %>
 

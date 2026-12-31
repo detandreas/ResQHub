@@ -1,5 +1,6 @@
 package resqhub.models;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -63,6 +64,18 @@ public class Need {
     public String getOrganizationName() { return organizationName; }
     public double getReceivedQuantity() { return receivedQuantity; }
     public double getPendingQuantity() { return pendingQuantity; }
+
+    /** The delivery times that have not passed yet. */
+    public List<TimeSlot> getUpcomingSlots() {
+        LocalDateTime now = LocalDateTime.now();
+        List<TimeSlot> upcoming = new ArrayList<>();
+        for (TimeSlot slot : availableSlots) {
+            if (slot.getDateTime().isAfter(now)) {
+                upcoming.add(slot);
+            }
+        }
+        return upcoming;
+    }
 
     // --- calculated from the pledges ---
     /** Quantity that contributors can still pledge. */

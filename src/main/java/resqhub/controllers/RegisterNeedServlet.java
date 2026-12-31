@@ -175,23 +175,23 @@ public class RegisterNeedServlet extends HttpServlet {
     private Need readNeed(HttpServletRequest request, int organizationId) {
         int disasterId;
         try {
-            disasterId = Integer.parseInt(required(request, "eventId", "disaster event", 10));
+            disasterId = Integer.parseInt(Form.required(request, "eventId", "disaster event", 10));
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException("Select a valid disaster event.");
         }
 
         Category category;
         try {
-            category = Category.valueOf(required(request, "category", "category", 20).toUpperCase(Locale.ROOT));
+            category = Category.valueOf(Form.required(request, "category", "category", 20).toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("Select a valid category (Goods or Volunteers).");
         }
 
-        String title = required(request, "title", "need title", 80);
+        String title = Form.required(request, "title", "need title", 80);
 
         int quantity;
         try {
-            quantity = Integer.parseInt(required(request, "quantity", "required quantity", 10));
+            quantity = Integer.parseInt(Form.required(request, "quantity", "required quantity", 10));
         } catch (NumberFormatException e) {
             quantity = 0;
         }
@@ -199,10 +199,10 @@ public class RegisterNeedServlet extends HttpServlet {
             throw new IllegalArgumentException("Required quantity must be a whole number between 1 and " + MAX_QUANTITY + ".");
         }
 
-        String unit = required(request, "unit", "unit", 30);
-        String deliveryAddress = required(request, "deliveryAddress", "delivery / meeting point", 250);
+        String unit = Form.required(request, "unit", "unit", 30);
+        String deliveryAddress = Form.required(request, "deliveryAddress", "delivery / meeting point", 250);
         List<TimeSlot> slots = readSlots(request.getParameter("slots"));
-        String notes = text(request, "notes", "notes", 300);
+        String notes = Form.text(request, "notes", "notes", 300);
         return new Need(title, unit, category, quantity, deliveryAddress, slots, notes, organizationId, disasterId);
     }
 
@@ -225,26 +225,5 @@ public class RegisterNeedServlet extends HttpServlet {
             slots.add(new TimeSlot(dateTime, null));
         }
         return slots;
-    }
-
-    private String required(HttpServletRequest request, String name, String label, int maxLength) {
-        String value = text(request, name, label, maxLength);
-        if (value.isEmpty()) {
-            throw new IllegalArgumentException("Complete the " + label + " field.");
-        }
-        return value;
-    }
-
-    private String text(HttpServletRequest request, String name, String label, int maxLength) {
-        String value = request.getParameter(name);
-        if (value == null) {
-            return "";
-        }
-        // Browsers send a new line as two characters but count it as one for maxlength
-        value = value.replace("\r\n", "\n").trim();
-        if (value.length() > maxLength) {
-            throw new IllegalArgumentException("The " + label + " field must be at most " + maxLength + " characters.");
-        }
-        return value;
     }
 }

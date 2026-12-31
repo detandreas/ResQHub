@@ -3,10 +3,7 @@ package resqhub.controllers;
 import java.io.IOException;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.UUID;
-import java.util.regex.Pattern;
 
 import javax.servlet.ServletException;
 import javax.servlet.http.HttpServlet;
@@ -18,39 +15,27 @@ import resqhub.dao.NeedDAO;
 import resqhub.dao.PledgeDAO;
 import resqhub.models.Need;
 import resqhub.models.Pledge;
-import resqhub.models.TimeSlot;
+import resqhub.models.Receipt;
 import resqhub.models.User;
 
 /** Shows the offer form and records a contributor's pledge. */
 public class OfferServlet extends HttpServlet {
 
-    private static final Pattern EMAIL = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
-
-    /** Only positive numeric need ids are accepted, including after login or registration. */
-    public static Integer positiveId(String value) {
-        try {
-            int id = Integer.parseInt(value);
-            return id > 0 ? id : null;
-        } catch (NumberFormatException e) {
-            return null;
-        }
-    }
-
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
-        Integer id = positiveId(request.getParameter("need"));
+        Integer id = Form.positiveInt(request.getParameter("need"));
         if (id == null) {
             response.sendError(HttpServletResponse.SC_NOT_FOUND);
             return;
         }
-        User user = requireContributor(request, response, id);
+        User user = Auth.requireContributor(request, response, id);
         if (user == null) return;
 
         HttpSession session = request.getSession();
         Receipt receipt = (Receipt) session.getAttribute("offerReceipt");
-        if (receipt != null && receipt.pledge.getNeedId().equals(id)
-                && receipt.pledge.getId().equals(positiveId(request.getParameter("saved")))) {
+        if (receipt != null && receipt.getPledge().getNeedId().equals(id)
+                && receipt.getPledge().getId().equals(Form.positiveInt(request.getParameter("saved")))) {
             request.setAttribute("receipt", receipt);
             request.getRequestDispatcher("/resqhub/offerHelpForm.jsp").forward(request, response);
             return;
@@ -63,12 +48,12 @@ public class OfferServlet extends HttpServlet {
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         request.setCharacterEncoding("UTF-8");
-        Integer needId = positiveId(request.getParameter("need"));
+        Integer needId = Form.positiveInt(request.getParameter("need"));
         if (needId == null) {
             response.sendError(HttpServletResponse.SC_NOT_FOUND);
             return;
         }
-        User user = requireContributor(request, response, needId);
+        User user = Auth.requireContributor(request, response, needId);
         if (user == null) return;
 
         HttpSession session = request.getSession();
@@ -86,23 +71,7 @@ public class OfferServlet extends HttpServlet {
                 return;
             }
 
-            Integer quantity = positiveId(request.getParameter("quantity"));
-            if (quantity == null) {
-                throw new IllegalArgumentException("Enter a positive whole quantity.");
-            }
-            Integer slotId = positiveId(request.getParameter("slot"));
-            if (slotId == null) {
-                throw new IllegalArgumentException("Choose a delivery time.");
-            }
-            String name = required(request, "name", "full name", 200);
-            String email = required(request, "email", "email", 150);
-            if (!EMAIL.matcher(email).matches()) {
-                throw new IllegalArgumentException("Enter a valid email address.");
-            }
-            String phone = required(request, "phone", "phone", 20);
-
-            Pledge pledge = new Pledge(LocalDateTime.now(), quantity, name, email, phone,
-                needId, user.getId(), slotId);
+            Pledge pledge = readPledge(request, needId, user);
             LocalDateTime deliveryTime = new PledgeDAO().insert(pledge);
 
             session.setAttribute("offerReceipt", new Receipt(pledge, need, deliveryTime));
@@ -118,21 +87,6 @@ public class OfferServlet extends HttpServlet {
         }
     }
 
-    private User requireContributor(HttpServletRequest request, HttpServletResponse response, int needId)
-            throws IOException {
-        User user = (User) request.getSession().getAttribute("authenticated_user");
-        if (user == null) {
-            response.sendRedirect(response.encodeRedirectURL(request.getContextPath()
-                + "/resqhub/register?offerNeed=" + needId));
-            return null;
-        }
-        if (!"contributor".equals(user.getRole()) || user.getId() == null) {
-            response.sendError(HttpServletResponse.SC_FORBIDDEN);
-            return null;
-        }
-        return user;
-    }
-
     private void showForm(HttpServletRequest request, HttpServletResponse response, int id, User user)
             throws ServletException, IOException {
         try {
@@ -141,14 +95,8 @@ public class OfferServlet extends HttpServlet {
                 response.sendError(HttpServletResponse.SC_NOT_FOUND);
                 return;
             }
-            List<TimeSlot> slots = new ArrayList<>();
-            for (TimeSlot slot : need.getAvailableSlots()) {
-                if (slot.getDateTime().isAfter(LocalDateTime.now())) {
-                    slots.add(slot);
-                }
-            }
             request.setAttribute("need", need);
-            request.setAttribute("slots", slots);
+            request.setAttribute("slots", need.getUpcomingSlots());
             request.setAttribute("contributor", user);
             HttpSession session = request.getSession();
             if (session.getAttribute("offerToken") == null) {
@@ -160,24 +108,24 @@ public class OfferServlet extends HttpServlet {
         }
     }
 
-    private String required(HttpServletRequest request, String field, String label, int limit) {
-        String value = request.getParameter(field);
-        if (value == null || value.trim().isEmpty() || value.trim().length() > limit) {
-            throw new IllegalArgumentException("Enter a valid " + label + " (max. " + limit + " characters).");
+    /** Creates a Pledge from the form fields. Throws an exception if a field is missing or invalid. */
+    private Pledge readPledge(HttpServletRequest request, int needId, User user) {
+        Integer quantity = Form.positiveInt(request.getParameter("quantity"));
+        if (quantity == null) {
+            throw new IllegalArgumentException("Enter a positive whole quantity.");
         }
-        return value.trim();
-    }
-
-    /** Snapshot of the submitted offer for the confirmation after redirect. */
-    public static class Receipt {
-        public final Pledge pledge;
-        public final Need need;
-        public final LocalDateTime deliveryTime;
-
-        Receipt(Pledge pledge, Need need, LocalDateTime deliveryTime) {
-            this.pledge = pledge;
-            this.need = need;
-            this.deliveryTime = deliveryTime;
+        Integer slotId = Form.positiveInt(request.getParameter("slot"));
+        if (slotId == null) {
+            throw new IllegalArgumentException("Choose a delivery time.");
         }
+        String name = Form.required(request, "name", "full name", 200);
+        String email = Form.required(request, "email", "email", 150);
+        if (!Form.isEmail(email)) {
+            throw new IllegalArgumentException("Enter a valid email address.");
+        }
+        String phone = Form.required(request, "phone", "phone", 20);
+
+        return new Pledge(LocalDateTime.now(), quantity, name, email, phone,
+            needId, user.getId(), slotId);
     }
 }
