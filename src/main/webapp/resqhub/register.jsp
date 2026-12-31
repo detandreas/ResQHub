@@ -1,8 +1,10 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ page errorPage="error.jsp" %>
 <%@ page import="resqhub.controllers.Html" %>
+<%@ page import="resqhub.controllers.Form" %>
 <%
 // If the form comes back with an error, the fields keep what the user typed (except the password)
+Integer offerNeed = Form.positiveInt(request.getParameter("offerNeed"));
 boolean isHub = "hub".equals(request.getParameter("role"));
 %>
 
@@ -36,7 +38,11 @@ boolean isHub = "hub".equals(request.getParameter("role"));
             <section class="panel login__panel" aria-labelledby="register-title">
                 <h1 class="panel__title panel__title--lg" id="register-title">Create an account</h1>
 
-                <form class="form" id="register-form" method="post" action="register">
+                <form class="form" id="register-form" method="post" action="<%= response.encodeURL("register") %>">
+                    <% if (offerNeed != null) { %>
+                        <input type="hidden" name="offerNeed" value="<%= offerNeed %>">
+                        <p class="notice notice--info">Create a contributor account to offer help. You will return to the selected need.</p>
+                    <% } %>
                     <div class="field">
                         <label class="field__label" for="role">Account type</label>
                         <select class="input select" id="role" name="role" required>
@@ -87,7 +93,7 @@ boolean isHub = "hub".equals(request.getParameter("role"));
                         <button class="btn btn--loud btn--lg btn--block" type="submit">Create account</button>
                     </div>
                 </form>
-                <p class="account-prompt">Already have an account? <a href="login">Sign in</a></p>
+                <p class="account-prompt">Already have an account? <a href="<%= response.encodeURL("login" + (offerNeed == null ? "" : "?offerNeed=" + offerNeed)) %>">Sign in</a></p>
             </section>
         </div>
     </main>

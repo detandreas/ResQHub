@@ -1,5 +1,7 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ page errorPage="error.jsp" %>
+<%@ page import="resqhub.controllers.Form" %>
+<% Integer offerNeed = Form.positiveInt(request.getParameter("offerNeed")); %>
 
 <!doctype html>
 <html lang="en">
@@ -30,7 +32,11 @@
             <section class="panel login__panel" aria-labelledby="login-title">
                 <h1 class="panel__title panel__title--lg" id="login-title">Sign in</h1>
 
-                <form class="form" id="login-form" method="post" action="login">
+                <form class="form" id="login-form" method="post" action="<%= response.encodeURL("login") %>">
+                    <% if (offerNeed != null) { %>
+                        <input type="hidden" name="offerNeed" value="<%= offerNeed %>">
+                        <p class="notice notice--info">Sign in as a contributor to continue your offer.</p>
+                    <% } %>
                     <div class="field">
                         <label class="field__label" for="email">Email</label>
                         <input class="input" id="email" name="email" type="email" required maxlength="120" autocomplete="username" autocapitalize="none" spellcheck="false">
@@ -53,7 +59,7 @@
                 <div class="guest-entry">
                     <a class="btn btn--ghost btn--lg" href="home">Continue as Guest</a>
                 </div>
-                <p class="account-prompt">Don't have an account? <a href="register.jsp">Register now</a></p>
+                <p class="account-prompt">Don't have an account? <a href="<%= response.encodeURL("register" + (offerNeed == null ? "" : "?offerNeed=" + offerNeed)) %>">Register now</a></p>
             </section>
         </div>
     </main>

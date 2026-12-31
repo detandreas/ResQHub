@@ -42,7 +42,8 @@ public class LoginServlet extends HttpServlet {
         request.getSession().invalidate();
         request.getSession().setAttribute("authenticated_user", user);
 
-        String page = user.isOrganizationRepresentative() ? "dashboard" : "home";
-        response.sendRedirect(request.getContextPath() + "/resqhub/" + page);
+        // Decides what page to show the user when he logins/registers.
+        String page = Auth.landingPage(user, request);
+        response.sendRedirect(response.encodeRedirectURL(request.getContextPath() + "/resqhub/" + page));
     }
 }

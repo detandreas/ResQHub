@@ -86,6 +86,24 @@ public class NeedDAO {
         return needs;
     }
 
+    /** A public need and its delivery times, for the offer form. */
+    public Need findById(int id) throws SQLException {
+        String sql = SELECT_NEEDS + " WHERE n.id = ?" + NEWEST_FIRST;
+
+        try (Connection con = DB.getConnection();
+             PreparedStatement stmt = con.prepareStatement(sql)) {
+            stmt.setInt(1, id);
+            try (ResultSet rs = stmt.executeQuery()) {
+                if (!rs.next()) {
+                    return null;
+                }
+                Need need = mapNeed(rs);
+                need.setAvailableSlots(findTimeSlots(con, id));
+                return need;
+            }
+        }
+    }
+
     /** A need of the given organization with its delivery times, or null if there is none. */
     public Need findOwned(int id, int organizationId) throws SQLException {
 

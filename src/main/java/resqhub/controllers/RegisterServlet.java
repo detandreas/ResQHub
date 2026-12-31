@@ -3,7 +3,6 @@ package resqhub.controllers;
 
 import java.io.IOException;
 import java.sql.SQLException;
-import java.util.regex.Pattern;
 
 import javax.servlet.ServletException;
 import javax.servlet.http.HttpServlet;
@@ -16,11 +15,6 @@ import resqhub.dao.UserDAO;
 import resqhub.dao.OrganizationDAO;
 
 public class RegisterServlet extends HttpServlet {
-
-    // local part: letters, digits and . _ % + -
-    // domain: letters, digits, dots and hyphens, ending in a TLD of 2+ letters
-    private static final Pattern EMAIL_PATTERN =
-        Pattern.compile("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
 
     @Override
     public void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -47,7 +41,7 @@ public class RegisterServlet extends HttpServlet {
             return;
         }
 
-        if (!validateEmail(email)) {
+        if (!Form.isEmail(email)) {
             showError(request, response, "Please enter a valid email address.");
             return;
         }
@@ -102,8 +96,8 @@ public class RegisterServlet extends HttpServlet {
         request.getSession().invalidate();
         request.getSession().setAttribute("authenticated_user", user);
 
-        String page = user.isOrganizationRepresentative() ? "dashboard" : "home";
-        response.sendRedirect(request.getContextPath() + "/resqhub/" + page);
+        String page = Auth.landingPage(user, request);
+        response.sendRedirect(response.encodeRedirectURL(request.getContextPath() + "/resqhub/" + page));
     }
 
     /** Shows the form again with an error; the fields keep what the user typed. */
@@ -115,10 +109,6 @@ public class RegisterServlet extends HttpServlet {
 
     private boolean isBlank(String value) {
         return value == null || value.trim().isEmpty();
-    }
-
-    public boolean validateEmail(String email) {
-        return email != null && EMAIL_PATTERN.matcher(email).matches();
     }
 
     public boolean validatePassword(String pw) {
