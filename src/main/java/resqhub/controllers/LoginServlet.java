@@ -42,9 +42,8 @@ public class LoginServlet extends HttpServlet {
         request.getSession().invalidate();
         request.getSession().setAttribute("authenticated_user", user);
 
-        Integer offerNeed = OfferServlet.positiveId(request.getParameter("offerNeed"));
-        String page = user.isOrganizationRepresentative() ? "dashboard"
-            : offerNeed != null && "contributor".equals(user.getRole()) ? "offer?need=" + offerNeed : "home";
+        // Decides what page to show the user when he logins/registers.
+        String page = Auth.landingPage(user, request);
         response.sendRedirect(response.encodeRedirectURL(request.getContextPath() + "/resqhub/" + page));
     }
 }

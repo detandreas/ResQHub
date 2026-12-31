@@ -102,9 +102,7 @@ public class RegisterServlet extends HttpServlet {
         request.getSession().invalidate();
         request.getSession().setAttribute("authenticated_user", user);
 
-        Integer offerNeed = OfferServlet.positiveId(request.getParameter("offerNeed"));
-        String page = user.isOrganizationRepresentative() ? "dashboard"
-            : offerNeed != null && "contributor".equals(user.getRole()) ? "offer?need=" + offerNeed : "home";
+        String page = Auth.landingPage(user, request);
         response.sendRedirect(response.encodeRedirectURL(request.getContextPath() + "/resqhub/" + page));
     }
 

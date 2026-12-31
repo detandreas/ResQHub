@@ -7,7 +7,7 @@ import javax.servlet.http.HttpServletResponse;
 
 import resqhub.models.User;
 
-/** Access check for the pages that only organization representatives can open. */
+/** Access check for representative-only pages, and where users go after signing in. */
 public class Auth {
 
     /**
@@ -27,5 +27,20 @@ public class Auth {
             return null;
         }
         return user;
+    }
+
+    /** Returns the page to open after signing in or registering, relative to /resqhub/. */
+    public static String landingPage(User user, HttpServletRequest request) {
+        if (user.isOrganizationRepresentative()) {
+            return "dashboard";
+        }
+
+        // Set when a guest had to sign in or register while offering help for a need
+        Integer offerNeed = OfferServlet.positiveId(request.getParameter("offerNeed"));
+        if (offerNeed != null && "contributor".equals(user.getRole())) {
+            return "offer?need=" + offerNeed;
+        }
+
+        return "home";
     }
 }
